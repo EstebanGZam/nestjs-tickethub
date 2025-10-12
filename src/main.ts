@@ -1,6 +1,6 @@
-import { NestFactory } from '@nestjs/core';
+import { NestFactory, Reflector } from '@nestjs/core';
 import { AppModule } from './app.module';
-import { ValidationPipe } from '@nestjs/common';
+import { ClassSerializerInterceptor, ValidationPipe } from '@nestjs/common';
 import helmet from 'helmet';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 
@@ -21,6 +21,15 @@ async function bootstrap() {
       whitelist: true, // elimina props no permitidas
       forbidNonWhitelisted: true, // lanza si mandan props extras
       transform: true, // transforma a los DTOs
+      transformOptions: {
+        enableImplicitConversion: true, // Ayuda a transformar query params
+      },
+    }),
+  );
+
+  app.useGlobalInterceptors(
+    new ClassSerializerInterceptor(app.get(Reflector), {
+      excludeExtraneousValues: true,
     }),
   );
 
