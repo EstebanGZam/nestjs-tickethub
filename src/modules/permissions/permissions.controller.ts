@@ -22,12 +22,18 @@ import { PermissionsService } from './permissions.service';
 import { CreatePermissionDto } from './dtos/create-permission.dto';
 import { UpdatePermissionDto } from './dtos/update-permission.dto';
 import { ResponsePermissionDto } from './dtos/response-permission.dto';
+import { UseGuards } from '@nestjs/common';
+import { JwtAuthGuard } from 'src/modules/auth/guards/jwt-auth.guard';
+import { RolesGuard } from 'src/modules/auth/guards/roles.guard';
+import { Role } from 'src/modules/auth/decorators/role.decorator';
 
 @ApiTags('Permissions')
 @Controller('permissions')
 export class PermissionsController {
   constructor(private readonly permissionsService: PermissionsService) {}
 
+  //   @UseGuards(JwtAuthGuard, RolesGuard)
+  //   @Role('ADMINISTRATOR')
   @Post()
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Create a new permission' })
@@ -44,6 +50,8 @@ export class PermissionsController {
     return this.permissionsService.create(createPermissionDto);
   }
 
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Role('ADMINISTRATOR')
   @Get()
   @ApiOperation({ summary: 'Get all permissions' })
   @ApiResponse({
@@ -55,6 +63,8 @@ export class PermissionsController {
     return this.permissionsService.findAll();
   }
 
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Role('ADMINISTRATOR')
   @Get(':id')
   @ApiOperation({ summary: 'Get permission by ID' })
   @ApiResponse({
@@ -69,6 +79,8 @@ export class PermissionsController {
     return this.permissionsService.findOne(id);
   }
 
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Role('ADMINISTRATOR')
   @Patch(':id')
   @ApiOperation({ summary: 'Update permission by ID' })
   @ApiResponse({
@@ -86,6 +98,8 @@ export class PermissionsController {
     return this.permissionsService.update(id, updatePermissionDto);
   }
 
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Role('ADMINISTRATOR')
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Delete permission by ID' })

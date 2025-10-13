@@ -22,12 +22,18 @@ import { RolesService } from './roles.service';
 import { CreateRoleDto } from './dtos/create-role.dto';
 import { UpdateRoleDto } from './dtos/update-role.dto';
 import { ResponseRoleDto } from './dtos/response-role.dto';
+import { UseGuards } from '@nestjs/common';
+import { JwtAuthGuard } from 'src/modules/auth/guards/jwt-auth.guard';
+import { RolesGuard } from 'src/modules/auth/guards/roles.guard';
+import { Role } from 'src/modules/auth/decorators/role.decorator';
 
 @ApiTags('Roles')
 @Controller('roles')
 export class RolesController {
   constructor(private readonly rolesService: RolesService) {}
 
+  //   @UseGuards(JwtAuthGuard, RolesGuard)
+  //   @Role('ADMINISTRATOR')
   @Post()
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Create a new role' })
@@ -42,6 +48,8 @@ export class RolesController {
     return this.rolesService.create(createRoleDto);
   }
 
+  //   @UseGuards(JwtAuthGuard, RolesGuard)
+  //   @Role('ADMINISTRATOR')
   @Get()
   @ApiOperation({ summary: 'Get all roles' })
   @ApiResponse({
@@ -53,6 +61,8 @@ export class RolesController {
     return this.rolesService.findAll();
   }
 
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Role('ADMINISTRATOR')
   @Get(':id')
   @ApiOperation({ summary: 'Get role by ID' })
   @ApiResponse({
@@ -68,6 +78,8 @@ export class RolesController {
     return this.rolesService.findOne(id);
   }
 
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Role('ADMINISTRATOR')
   @Patch(':id')
   @ApiOperation({ summary: 'Update role' })
   @ApiResponse({
@@ -85,6 +97,8 @@ export class RolesController {
     return this.rolesService.update(id, updateRoleDto);
   }
 
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Role('ADMINISTRATOR')
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Delete role' })
