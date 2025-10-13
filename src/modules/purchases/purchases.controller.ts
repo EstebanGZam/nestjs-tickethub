@@ -10,8 +10,9 @@ import { PurchasesService } from './purchases.service';
 import { CreatePurchaseDto } from './dto/create-purchase.dto';
 import { User } from '../users/entities/user.entity';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import { RolesGuard } from '../auth/guards/roles.guard';
-import { Role } from '../auth/decorators/role.decorator';
+import { PermissionsGuard } from '../auth/guards/permissions.guard';
+import { RequirePermission } from '../auth/decorators/permissions.decorator';
+import { PermissionEnum } from '../auth/enums/permissions.enum';
 
 interface RequestWithUser extends Request {
   user: User;
@@ -24,9 +25,9 @@ export class PurchasesController {
   constructor(private readonly purchasesService: PurchasesService) {}
 
   @Post()
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Role('Comprador')
-  @ApiOperation({ summary: 'Create a new purchase' })
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermission(PermissionEnum.PURCHASE_TICKET)
+  @ApiOperation({ summary: 'Create a new purchase (BUYER only)' })
   @ApiResponse({
     status: 201,
     description: 'The purchase was created successfully.',

@@ -12,6 +12,7 @@ import { TicketType } from './ticket-type.entity';
 import { EventCategory } from '../../event-categories/entities/event-category.entity';
 import { Venue } from '../../venues/entities/venue.entity';
 import { Purchase } from 'src/modules/purchases/entities/purchase.entity';
+import { User } from 'src/modules/users/entities/user.entity';
 import { EventStatus } from '../enums/event-status.enum';
 
 @Entity('events')
@@ -45,10 +46,21 @@ export class Event {
   @JoinColumn({ name: 'venue_id' })
   venue: Venue;
 
-  @OneToMany(() => TicketType, (ticketType) => ticketType.event)
+  @ManyToOne(() => User, { nullable: false })
+  @JoinColumn({ name: 'organizer_id' })
+  organizer: User;
+
+  @Column({ name: 'organizer_id' })
+  organizerId: string;
+
+  @OneToMany(() => TicketType, (ticketType) => ticketType.event, {
+    cascade: true,
+  })
   ticketTypes: TicketType[];
 
-  @OneToMany(() => Purchase, (purchase) => purchase.event)
+  @OneToMany(() => Purchase, (purchase) => purchase.event, {
+    cascade: true,
+  })
   purchases: Purchase[];
 
   @CreateDateColumn()

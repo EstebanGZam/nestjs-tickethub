@@ -24,19 +24,20 @@ import { UpdateRoleDto } from './dtos/update-role.dto';
 import { ResponseRoleDto } from './dtos/response-role.dto';
 import { UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from 'src/modules/auth/guards/jwt-auth.guard';
-import { RolesGuard } from 'src/modules/auth/guards/roles.guard';
-import { Role } from 'src/modules/auth/decorators/role.decorator';
+import { PermissionsGuard } from 'src/modules/auth/guards/permissions.guard';
+import { RequirePermission } from 'src/modules/auth/decorators/permissions.decorator';
+import { PermissionEnum } from 'src/modules/auth/enums/permissions.enum';
 
 @ApiTags('Roles')
 @Controller('roles')
 export class RolesController {
   constructor(private readonly rolesService: RolesService) {}
 
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Role('ADMINISTRATOR')
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermission(PermissionEnum.MANAGE_ROLES)
   @Post()
   @HttpCode(HttpStatus.CREATED)
-  @ApiOperation({ summary: 'Create a new role' })
+  @ApiOperation({ summary: 'Create a new role (ADMIN only)' })
   @ApiResponse({
     status: 201,
     description: 'Role created successfully',
@@ -48,10 +49,10 @@ export class RolesController {
     return this.rolesService.create(createRoleDto);
   }
 
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Role('ADMINISTRATOR')
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermission(PermissionEnum.MANAGE_ROLES)
   @Get()
-  @ApiOperation({ summary: 'Get all roles' })
+  @ApiOperation({ summary: 'Get all roles (ADMIN only)' })
   @ApiResponse({
     status: 200,
     description: 'Roles retrieved successfully',
@@ -61,10 +62,10 @@ export class RolesController {
     return this.rolesService.findAll();
   }
 
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Role('ADMINISTRATOR')
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermission(PermissionEnum.MANAGE_ROLES)
   @Get(':id')
-  @ApiOperation({ summary: 'Get role by ID' })
+  @ApiOperation({ summary: 'Get role by ID (ADMIN only)' })
   @ApiResponse({
     status: 200,
     description: 'Role found',
@@ -78,10 +79,10 @@ export class RolesController {
     return this.rolesService.findOne(id);
   }
 
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Role('ADMINISTRATOR')
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermission(PermissionEnum.MANAGE_ROLES)
   @Patch(':id')
-  @ApiOperation({ summary: 'Update role' })
+  @ApiOperation({ summary: 'Update role (ADMIN only)' })
   @ApiResponse({
     status: 200,
     description: 'Role updated successfully',
@@ -97,11 +98,11 @@ export class RolesController {
     return this.rolesService.update(id, updateRoleDto);
   }
 
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Role('ADMINISTRATOR')
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermission(PermissionEnum.MANAGE_ROLES)
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiOperation({ summary: 'Delete role' })
+  @ApiOperation({ summary: 'Delete role (ADMIN only)' })
   @ApiResponse({ status: 204, description: 'Role deleted successfully' })
   @ApiNotFoundResponse({ description: 'Role not found' })
   @ApiBadRequestResponse({ description: 'Invalid UUID format' })

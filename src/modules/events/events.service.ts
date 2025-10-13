@@ -3,6 +3,7 @@ import {
   Injectable,
   NotFoundException,
   BadRequestException,
+  ForbiddenException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -10,6 +11,7 @@ import { Event } from './entities/event.entity';
 import { TicketType } from './entities/ticket-type.entity';
 import { EventCategory } from '../event-categories/entities/event-category.entity';
 import { Venue } from '../venues/entities/venue.entity';
+import { User } from '../users/entities/user.entity';
 import { CreateEventDto } from './dto/create-event.dto';
 import { UpdateEventDto } from './dto/update-event.dto';
 import { CreateTicketTypeDto } from './dto/create-ticket-type.dto';
@@ -20,6 +22,12 @@ import { UpdateEventStatusDto } from './dto/update-event-status.dto';
 import { EventMapper } from './mappers/event.mapper';
 import { TicketTypeMapper } from './mappers/ticket-type.mapper';
 import { EventStatus } from './enums/event-status.enum';
+import { PermissionEnum } from '../auth/enums/permissions.enum';
+
+interface AuthUser {
+  id: string;
+  permissions: string[];
+}
 
 @Injectable()
 export class EventsService {
@@ -32,11 +40,13 @@ export class EventsService {
     private readonly eventCategoryRepository: Repository<EventCategory>,
     @InjectRepository(Venue)
     private readonly venueRepository: Repository<Venue>,
+    @InjectRepository(User)
+    private readonly userRepository: Repository<User>,
   ) {}
 
   // ========== EVENT CRUD ==========
 
-  async create(dto: CreateEventDto): Promise<ResponseEventDto> {
+  async create(dto: CreateEventDto, userId: string): Promise<ResponseEventDto> {
     // Verify that category and venue exist
     const category = await this.eventCategoryRepository.findOne({
       where: { id: dto.categoryId },
@@ -54,12 +64,23 @@ export class EventsService {
       throw new NotFoundException(`Venue with ID ${dto.venueId} not found`);
     }
 
+    // Verify user exists
+    const user = await this.userRepository.findOne({
+      where: { id: userId },
+    });
+    if (!user) {
+      throw new NotFoundException(`User with ID ${userId} not found`);
+    }
+
     const event = this.eventRepository.create({
       title: dto.title,
       description: dto.description,
       date: new Date(dto.date),
       category,
       venue,
+      organizer: user,
+      organizerId: userId,
+      status: EventStatus.DRAFT, // Always starts as DRAFT
     });
 
     const savedEvent = await this.eventRepository.save(event);
@@ -67,42 +88,77 @@ export class EventsService {
     // Reload with relations to return complete data
     const eventWithRelations = await this.eventRepository.findOne({
       where: { id: savedEvent.id },
-      relations: ['category', 'venue'],
+      relations: ['category', 'venue', 'organizer'],
     });
 
     return EventMapper.toResponseDto(eventWithRelations!);
   }
 
-  async findAll(): Promise<ResponseEventDto[]> {
-    const events = await this.eventRepository.find({
-      relations: ['category', 'venue', 'ticketTypes'],
-      order: { date: 'ASC' },
-    });
+  async findAll(user: AuthUser): Promise<ResponseEventDto[]> {
+    const isAdmin = user.permissions.includes(
+      PermissionEnum.VIEW_PENDING_EVENTS,
+    );
+    const isOrganizer = user.permissions.includes(PermissionEnum.CREATE_EVENT);
+
+    let events: Event[];
+
+    if (isAdmin) {
+      // ADMIN: sees all events
+      events = await this.eventRepository.find({
+        relations: ['category', 'venue', 'ticketTypes', 'organizer'],
+        order: { date: 'ASC' },
+      });
+    } else if (isOrganizer) {
+      // ORGANIZER: sees only their own events
+      events = await this.eventRepository.find({
+        where: { organizerId: user.id },
+        relations: ['category', 'venue', 'ticketTypes', 'organizer'],
+        order: { date: 'ASC' },
+      });
+    } else {
+      // BUYER: sees only approved/active events
+      events = await this.eventRepository.find({
+        where: { status: EventStatus.ACTIVE },
+        relations: ['category', 'venue', 'ticketTypes', 'organizer'],
+        order: { date: 'ASC' },
+      });
+    }
+
     return EventMapper.toResponseDtoList(events);
   }
 
-  async findOne(id: string): Promise<ResponseEventDto> {
+  async findOne(id: string, user: AuthUser): Promise<ResponseEventDto> {
     const event = await this.eventRepository.findOne({
       where: { id },
-      relations: ['category', 'venue', 'ticketTypes'],
+      relations: ['category', 'venue', 'ticketTypes', 'organizer'],
     });
 
     if (!event) {
       throw new NotFoundException(`Event with ID ${id} not found`);
     }
+
+    // Check access permissions
+    this.validateEventAccess(event, user);
 
     return EventMapper.toResponseDto(event);
   }
 
-  async update(id: string, dto: UpdateEventDto): Promise<ResponseEventDto> {
+  async update(
+    id: string,
+    dto: UpdateEventDto,
+    user: AuthUser,
+  ): Promise<ResponseEventDto> {
     const event = await this.eventRepository.findOne({
       where: { id },
-      relations: ['category', 'venue'],
+      relations: ['category', 'venue', 'organizer'],
     });
 
     if (!event) {
       throw new NotFoundException(`Event with ID ${id} not found`);
     }
+
+    // Check ownership or admin
+    this.validateEventOwnership(event, user);
 
     // If updating category, verify it exists
     if (dto.categoryId) {
@@ -138,19 +194,37 @@ export class EventsService {
     // Reload with relations
     const eventWithRelations = await this.eventRepository.findOne({
       where: { id: updatedEvent.id },
-      relations: ['category', 'venue'],
+      relations: ['category', 'venue', 'organizer'],
     });
 
     return EventMapper.toResponseDto(eventWithRelations!);
   }
 
-  async remove(id: string): Promise<void> {
+  async remove(id: string, user: AuthUser): Promise<void> {
     const event = await this.eventRepository.findOne({
       where: { id },
+      relations: ['purchases', 'organizer'],
     });
 
     if (!event) {
       throw new NotFoundException(`Event with ID ${id} not found`);
+    }
+
+    // Check ownership or admin
+    const isAdmin = user.permissions.includes(
+      PermissionEnum.VIEW_ALL_PURCHASES,
+    );
+    const isOwner = event.organizerId === user.id;
+
+    if (!isAdmin && !isOwner) {
+      throw new ForbiddenException('You cannot delete this event');
+    }
+
+    // ORGANIZER cannot delete if has purchases
+    if (!isAdmin && event.purchases && event.purchases.length > 0) {
+      throw new BadRequestException(
+        'Cannot delete event with existing purchases',
+      );
     }
 
     await this.eventRepository.remove(event);
@@ -159,15 +233,19 @@ export class EventsService {
   async updateStatus(
     id: string,
     updateStatusDto: UpdateEventStatusDto,
+    user: AuthUser,
   ): Promise<ResponseEventDto> {
     const event = await this.eventRepository.findOne({
       where: { id },
-      relations: ['category', 'venue', 'ticketTypes'],
+      relations: ['category', 'venue', 'ticketTypes', 'organizer'],
     });
 
     if (!event) {
       throw new NotFoundException(`Event with ID ${id} not found`);
     }
+
+    // Check ownership or admin
+    this.validateEventOwnership(event, user);
 
     // Validate status transition
     this.validateStatusTransition(event, updateStatusDto.status);
@@ -178,7 +256,7 @@ export class EventsService {
     // Reload with relations
     const eventWithRelations = await this.eventRepository.findOne({
       where: { id: updatedEvent.id },
-      relations: ['category', 'venue'],
+      relations: ['category', 'venue', 'organizer'],
     });
 
     return EventMapper.toResponseDto(eventWithRelations!);
@@ -214,15 +292,22 @@ export class EventsService {
 
   // ========== TICKET TYPES ==========
 
-  async listTicketTypes(eventId: string): Promise<ResponseTicketTypeDto[]> {
+  async listTicketTypes(
+    eventId: string,
+    user: AuthUser,
+  ): Promise<ResponseTicketTypeDto[]> {
     // Verify event exists
     const event = await this.eventRepository.findOne({
       where: { id: eventId },
+      relations: ['organizer'],
     });
 
     if (!event) {
       throw new NotFoundException(`Event with ID ${eventId} not found`);
     }
+
+    // Check access permissions
+    this.validateEventAccess(event, user);
 
     const ticketTypes = await this.ticketTypeRepository.find({
       where: { event: { id: eventId } },
@@ -235,15 +320,20 @@ export class EventsService {
   async createTicketType(
     eventId: string,
     dto: CreateTicketTypeDto,
+    user: AuthUser,
   ): Promise<ResponseTicketTypeDto> {
     // Verify event exists
     const event = await this.eventRepository.findOne({
       where: { id: eventId },
+      relations: ['organizer'],
     });
 
     if (!event) {
       throw new NotFoundException(`Event with ID ${eventId} not found`);
     }
+
+    // Check ownership or admin
+    this.validateEventOwnership(event, user);
 
     const ticketType = this.ticketTypeRepository.create({
       name: String(dto.name),
@@ -260,15 +350,19 @@ export class EventsService {
   async updateTicketType(
     typeId: string,
     dto: UpdateTicketTypeDto,
+    user: AuthUser,
   ): Promise<ResponseTicketTypeDto> {
     const ticketType = await this.ticketTypeRepository.findOne({
       where: { id: typeId },
-      relations: ['event'],
+      relations: ['event', 'event.organizer'],
     });
 
     if (!ticketType) {
       throw new NotFoundException(`Ticket type with ID ${typeId} not found`);
     }
+
+    // Check ownership or admin
+    this.validateEventOwnership(ticketType.event, user);
 
     // Update fields
     if (dto.name !== undefined) ticketType.name = String(dto.name);
@@ -281,32 +375,44 @@ export class EventsService {
     return TicketTypeMapper.toResponseDto(updatedTicketType);
   }
 
-  async deleteTicketType(typeId: string): Promise<void> {
+  async deleteTicketType(typeId: string, user: AuthUser): Promise<void> {
     const ticketType = await this.ticketTypeRepository.findOne({
       where: { id: typeId },
+      relations: ['event', 'event.organizer'],
     });
 
     if (!ticketType) {
       throw new NotFoundException(`Ticket type with ID ${typeId} not found`);
     }
+
+    // Check ownership or admin
+    this.validateEventOwnership(ticketType.event, user);
 
     await this.ticketTypeRepository.remove(ticketType);
   }
 
   // ========== STOCK MANAGEMENT ==========
 
-  async decrementStock(typeId: string, qty: number): Promise<void> {
+  async decrementStock(
+    typeId: string,
+    qty: number,
+    user: AuthUser,
+  ): Promise<void> {
     if (qty <= 0) {
       throw new BadRequestException('Quantity must be greater than 0');
     }
 
     const ticketType = await this.ticketTypeRepository.findOne({
       where: { id: typeId },
+      relations: ['event', 'event.organizer'],
     });
 
     if (!ticketType) {
       throw new NotFoundException(`Ticket type with ID ${typeId} not found`);
     }
+
+    // Check ownership or admin
+    this.validateEventOwnership(ticketType.event, user);
 
     if (ticketType.quantity < qty) {
       throw new BadRequestException(
@@ -316,5 +422,49 @@ export class EventsService {
 
     ticketType.quantity -= qty;
     await this.ticketTypeRepository.save(ticketType);
+  }
+
+  // ========== HELPER METHODS ==========
+
+  /**
+   * Validates if user can access an event
+   * - ADMIN: can access all events
+   * - ORGANIZER: can access own events
+   * - BUYER: can access only ACTIVE events
+   */
+  private validateEventAccess(event: Event, user: AuthUser): void {
+    const isAdmin = user.permissions.includes(
+      PermissionEnum.VIEW_PENDING_EVENTS,
+    );
+    const isOwner = event.organizerId === user.id;
+    const isActiveEvent = event.status === EventStatus.ACTIVE;
+
+    if (isAdmin || isOwner || isActiveEvent) {
+      return; // Access granted
+    }
+
+    throw new ForbiddenException(
+      'You do not have access to this event. Only approved events are visible to buyers.',
+    );
+  }
+
+  /**
+   * Validates if user can modify an event
+   * - ADMIN: can modify all events
+   * - ORGANIZER: can modify only own events
+   */
+  private validateEventOwnership(event: Event, user: AuthUser): void {
+    const isAdmin = user.permissions.includes(
+      PermissionEnum.VIEW_PENDING_EVENTS,
+    );
+    const isOwner = event.organizerId === user.id;
+
+    if (isAdmin || isOwner) {
+      return; // Access granted
+    }
+
+    throw new ForbiddenException(
+      'You can only modify your own events. This event belongs to another organizer.',
+    );
   }
 }

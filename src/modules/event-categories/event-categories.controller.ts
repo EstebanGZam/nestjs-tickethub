@@ -25,8 +25,9 @@ import { CreateEventCategoryDto } from './dtos/create-event-category.dto';
 import { UpdateEventCategoryDto } from './dtos/update-event-category.dto';
 import { ResponseEventCategoryDto } from './dtos/response-event-category.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import { RolesGuard } from '../auth/guards/roles.guard';
-import { Role } from '../auth/decorators/role.decorator';
+import { PermissionsGuard } from '../auth/guards/permissions.guard';
+import { RequirePermission } from '../auth/decorators/permissions.decorator';
+import { PermissionEnum } from '../auth/enums/permissions.enum';
 
 @ApiTags('Event Categories')
 @ApiBearerAuth()
@@ -36,8 +37,8 @@ export class EventCategoriesController {
     private readonly eventCategoriesService: EventCategoriesService,
   ) {}
 
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Role('ADMINISTRATOR')
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermission(PermissionEnum.CREATE_EVENT_CATEGORY)
   @Post()
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Create a new event category' })
@@ -54,6 +55,8 @@ export class EventCategoriesController {
     return this.eventCategoriesService.create(createDto);
   }
 
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermission(PermissionEnum.VIEW_EVENT_CATEGORIES)
   @Get()
   @ApiOperation({ summary: 'Get all event categories' })
   @ApiResponse({
@@ -65,6 +68,8 @@ export class EventCategoriesController {
     return this.eventCategoriesService.findAll();
   }
 
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermission(PermissionEnum.VIEW_EVENT_CATEGORIES)
   @Get(':id')
   @ApiOperation({ summary: 'Get event category by ID' })
   @ApiResponse({
@@ -80,8 +85,8 @@ export class EventCategoriesController {
     return this.eventCategoriesService.findOne(id);
   }
 
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Role('ADMINISTRATOR')
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermission(PermissionEnum.UPDATE_EVENT_CATEGORY)
   @Patch(':id')
   @ApiOperation({ summary: 'Update event category' })
   @ApiResponse({
@@ -99,8 +104,8 @@ export class EventCategoriesController {
     return this.eventCategoriesService.update(id, updateDto);
   }
 
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Role('ADMINISTRATOR')
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermission(PermissionEnum.DELETE_EVENT_CATEGORY)
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Delete event category' })

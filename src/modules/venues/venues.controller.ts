@@ -25,8 +25,9 @@ import { CreateVenueDto } from './dtos/create-venue.dto';
 import { UpdateVenueDto } from './dtos/update-venue.dto';
 import { ResponseVenueDto } from './dtos/response-venue.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import { RolesGuard } from '../auth/guards/roles.guard';
-import { Role } from '../auth/decorators/role.decorator';
+import { PermissionsGuard } from '../auth/guards/permissions.guard';
+import { RequirePermission } from '../auth/decorators/permissions.decorator';
+import { PermissionEnum } from '../auth/enums/permissions.enum';
 
 @ApiTags('Venues')
 @ApiBearerAuth()
@@ -34,8 +35,8 @@ import { Role } from '../auth/decorators/role.decorator';
 export class VenuesController {
   constructor(private readonly venuesService: VenuesService) {}
 
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Role('ADMINISTRATOR')
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermission(PermissionEnum.CREATE_VENUE)
   @Post()
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Create a new venue' })
@@ -52,6 +53,8 @@ export class VenuesController {
     return this.venuesService.create(createVenueDto);
   }
 
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermission(PermissionEnum.VIEW_VENUES)
   @Get()
   @ApiOperation({ summary: 'Get all venues' })
   @ApiResponse({
@@ -63,6 +66,8 @@ export class VenuesController {
     return this.venuesService.findAll();
   }
 
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermission(PermissionEnum.VIEW_VENUES)
   @Get(':id')
   @ApiOperation({ summary: 'Get venue by ID' })
   @ApiResponse({
@@ -78,8 +83,8 @@ export class VenuesController {
     return this.venuesService.findOne(id);
   }
 
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Role('ADMINISTRATOR')
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermission(PermissionEnum.UPDATE_VENUE)
   @Patch(':id')
   @ApiOperation({ summary: 'Update venue' })
   @ApiResponse({
@@ -97,8 +102,8 @@ export class VenuesController {
     return this.venuesService.update(id, updateVenueDto);
   }
 
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Role('ADMINISTRATOR')
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermission(PermissionEnum.DELETE_VENUE)
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Delete venue' })
