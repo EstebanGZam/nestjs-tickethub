@@ -13,6 +13,7 @@ import { Ticket } from '../tickets/entities/ticket.entity';
 import { Event } from '../events/entities/event.entity';
 import { TicketType } from '../events/entities/ticket-type.entity';
 import { User } from '../users/entities/user.entity';
+import { EventStatus } from '../events/enums/event-status.enum';
 
 @Injectable()
 export class PurchasesService {
@@ -45,6 +46,17 @@ export class PurchasesService {
       const event = await queryRunner.manager.findOneBy(Event, { id: eventId });
       if (!event) {
         throw new NotFoundException(`Event with ID ${eventId} not found.`);
+      }
+
+      // Validate event status - only ACTIVE and PRE_SALE events can be purchased
+      if (
+        event.status !== EventStatus.ACTIVE &&
+        event.status !== EventStatus.PRE_SALE
+      ) {
+        throw new BadRequestException(
+          `Event is not available for purchase. Current status: ${event.status}. ` +
+            `Only ACTIVE and PRE_SALE events can be purchased.`,
+        );
       }
 
       const ticketType = await queryRunner.manager.findOne(TicketType, {

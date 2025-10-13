@@ -37,7 +37,9 @@ export class CreateEventDto {
   date: string;
 
   @ApiProperty({
-    description: 'Event category UUID',
+    description:
+      'Event category UUID (required). Must reference an existing category. ' +
+      'Create categories first via POST /event-categories or get existing IDs via GET /event-categories',
     example: '123e4567-e89b-12d3-a456-426614174000',
   })
   @IsUUID()
@@ -45,7 +47,9 @@ export class CreateEventDto {
   categoryId: string;
 
   @ApiProperty({
-    description: 'Venue UUID where the event will take place',
+    description:
+      'Venue UUID where the event will take place (required). Must reference an existing venue. ' +
+      'Create venues first via POST /venues or get existing IDs via GET /venues',
     example: '123e4567-e89b-12d3-a456-426614174001',
   })
   @IsUUID()

@@ -8,12 +8,18 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Event } from './entities/event.entity';
 import { TicketType } from './entities/ticket-type.entity';
-import { EventCategory } from './entities/event-category.event';
-import { Venue } from './entities/venue.entity';
+import { EventCategory } from '../event-categories/entities/event-category.entity';
+import { Venue } from '../venues/entities/venue.entity';
 import { CreateEventDto } from './dto/create-event.dto';
 import { UpdateEventDto } from './dto/update-event.dto';
 import { CreateTicketTypeDto } from './dto/create-ticket-type.dto';
 import { UpdateTicketTypeDto } from './dto/update-ticket-type.dto';
+import { ResponseEventDto } from './dto/response-event.dto';
+import { ResponseTicketTypeDto } from './dto/response-ticket-type.dto';
+import { UpdateEventStatusDto } from './dto/update-event-status.dto';
+import { EventMapper } from './mappers/event.mapper';
+import { TicketTypeMapper } from './mappers/ticket-type.mapper';
+import { EventStatus } from './enums/event-status.enum';
 
 @Injectable()
 export class EventsService {
@@ -30,7 +36,7 @@ export class EventsService {
 
   // ========== EVENT CRUD ==========
 
-  async create(dto: CreateEventDto): Promise<Event> {
+  async create(dto: CreateEventDto): Promise<ResponseEventDto> {
     // Verify that category and venue exist
     const category = await this.eventCategoryRepository.findOne({
       where: { id: dto.categoryId },
@@ -56,17 +62,26 @@ export class EventsService {
       venue,
     });
 
-    return this.eventRepository.save(event);
+    const savedEvent = await this.eventRepository.save(event);
+
+    // Reload with relations to return complete data
+    const eventWithRelations = await this.eventRepository.findOne({
+      where: { id: savedEvent.id },
+      relations: ['category', 'venue'],
+    });
+
+    return EventMapper.toResponseDto(eventWithRelations!);
   }
 
-  async findAll(): Promise<Event[]> {
-    return this.eventRepository.find({
+  async findAll(): Promise<ResponseEventDto[]> {
+    const events = await this.eventRepository.find({
       relations: ['category', 'venue', 'ticketTypes'],
       order: { date: 'ASC' },
     });
+    return EventMapper.toResponseDtoList(events);
   }
 
-  async findOne(id: string): Promise<Event> {
+  async findOne(id: string): Promise<ResponseEventDto> {
     const event = await this.eventRepository.findOne({
       where: { id },
       relations: ['category', 'venue', 'ticketTypes'],
@@ -76,11 +91,18 @@ export class EventsService {
       throw new NotFoundException(`Event with ID ${id} not found`);
     }
 
-    return event;
+    return EventMapper.toResponseDto(event);
   }
 
-  async update(id: string, dto: UpdateEventDto): Promise<Event> {
-    const event = await this.findOne(id);
+  async update(id: string, dto: UpdateEventDto): Promise<ResponseEventDto> {
+    const event = await this.eventRepository.findOne({
+      where: { id },
+      relations: ['category', 'venue'],
+    });
+
+    if (!event) {
+      throw new NotFoundException(`Event with ID ${id} not found`);
+    }
 
     // If updating category, verify it exists
     if (dto.categoryId) {
@@ -111,32 +133,117 @@ export class EventsService {
     if (dto.description !== undefined) event.description = dto.description;
     if (dto.date !== undefined) event.date = new Date(dto.date);
 
-    return this.eventRepository.save(event);
+    const updatedEvent = await this.eventRepository.save(event);
+
+    // Reload with relations
+    const eventWithRelations = await this.eventRepository.findOne({
+      where: { id: updatedEvent.id },
+      relations: ['category', 'venue'],
+    });
+
+    return EventMapper.toResponseDto(eventWithRelations!);
   }
 
   async remove(id: string): Promise<void> {
-    const event = await this.findOne(id);
+    const event = await this.eventRepository.findOne({
+      where: { id },
+    });
+
+    if (!event) {
+      throw new NotFoundException(`Event with ID ${id} not found`);
+    }
+
     await this.eventRepository.remove(event);
+  }
+
+  async updateStatus(
+    id: string,
+    updateStatusDto: UpdateEventStatusDto,
+  ): Promise<ResponseEventDto> {
+    const event = await this.eventRepository.findOne({
+      where: { id },
+      relations: ['category', 'venue', 'ticketTypes'],
+    });
+
+    if (!event) {
+      throw new NotFoundException(`Event with ID ${id} not found`);
+    }
+
+    // Validate status transition
+    this.validateStatusTransition(event, updateStatusDto.status);
+
+    event.status = updateStatusDto.status;
+    const updatedEvent = await this.eventRepository.save(event);
+
+    // Reload with relations
+    const eventWithRelations = await this.eventRepository.findOne({
+      where: { id: updatedEvent.id },
+      relations: ['category', 'venue'],
+    });
+
+    return EventMapper.toResponseDto(eventWithRelations!);
+  }
+
+  private validateStatusTransition(event: Event, newStatus: EventStatus): void {
+    // Can't change status of FINISHED or CANCELLED events
+    if (
+      event.status === EventStatus.FINISHED ||
+      event.status === EventStatus.CANCELLED
+    ) {
+      throw new BadRequestException(
+        `Cannot change status of ${event.status} event`,
+      );
+    }
+
+    // To activate (PRE_SALE or ACTIVE), must have at least 1 ticket type
+    if (
+      (newStatus === EventStatus.PRE_SALE ||
+        newStatus === EventStatus.ACTIVE) &&
+      (!event.ticketTypes || event.ticketTypes.length === 0)
+    ) {
+      throw new BadRequestException(
+        'Cannot activate event without ticket types. Create at least one ticket type first.',
+      );
+    }
+
+    // Can't go back to DRAFT from other statuses
+    if (newStatus === EventStatus.DRAFT && event.status !== EventStatus.DRAFT) {
+      throw new BadRequestException('Cannot revert event back to DRAFT status');
+    }
   }
 
   // ========== TICKET TYPES ==========
 
-  async listTicketTypes(eventId: string): Promise<TicketType[]> {
+  async listTicketTypes(eventId: string): Promise<ResponseTicketTypeDto[]> {
     // Verify event exists
-    await this.findOne(eventId);
+    const event = await this.eventRepository.findOne({
+      where: { id: eventId },
+    });
 
-    return this.ticketTypeRepository.find({
+    if (!event) {
+      throw new NotFoundException(`Event with ID ${eventId} not found`);
+    }
+
+    const ticketTypes = await this.ticketTypeRepository.find({
       where: { event: { id: eventId } },
       order: { price: 'ASC' },
     });
+
+    return TicketTypeMapper.toResponseDtoList(ticketTypes);
   }
 
   async createTicketType(
     eventId: string,
     dto: CreateTicketTypeDto,
-  ): Promise<TicketType> {
+  ): Promise<ResponseTicketTypeDto> {
     // Verify event exists
-    const event = await this.findOne(eventId);
+    const event = await this.eventRepository.findOne({
+      where: { id: eventId },
+    });
+
+    if (!event) {
+      throw new NotFoundException(`Event with ID ${eventId} not found`);
+    }
 
     const ticketType = this.ticketTypeRepository.create({
       name: String(dto.name),
@@ -146,13 +253,14 @@ export class EventsService {
       event,
     });
 
-    return this.ticketTypeRepository.save(ticketType);
+    const savedTicketType = await this.ticketTypeRepository.save(ticketType);
+    return TicketTypeMapper.toResponseDto(savedTicketType);
   }
 
   async updateTicketType(
     typeId: string,
     dto: UpdateTicketTypeDto,
-  ): Promise<TicketType> {
+  ): Promise<ResponseTicketTypeDto> {
     const ticketType = await this.ticketTypeRepository.findOne({
       where: { id: typeId },
       relations: ['event'],
@@ -169,7 +277,8 @@ export class EventsService {
     if (dto.price !== undefined) ticketType.price = Number(dto.price);
     if (dto.quantity !== undefined) ticketType.quantity = Number(dto.quantity);
 
-    return this.ticketTypeRepository.save(ticketType);
+    const updatedTicketType = await this.ticketTypeRepository.save(ticketType);
+    return TicketTypeMapper.toResponseDto(updatedTicketType);
   }
 
   async deleteTicketType(typeId: string): Promise<void> {

@@ -1,4 +1,4 @@
-import { plainToClass } from 'class-transformer';
+import { plainToInstance } from 'class-transformer';
 import { Role } from '../entities/role.entity';
 import { CreateRoleDto } from '../dtos/create-role.dto';
 import { UpdateRoleDto } from '../dtos/update-role.dto';
@@ -17,12 +17,17 @@ export class RoleMapper {
   }
 
   static toResponseDto(role: Role): ResponseRoleDto {
-    return plainToClass(ResponseRoleDto, {
-      id: role.id,
-      name: role.name,
-      description: role.description,
-      permissionIds: role.rolePermissions?.map((rp) => rp.permission.id) || [],
-    });
+    return plainToInstance(
+      ResponseRoleDto,
+      {
+        id: role.id,
+        name: role.name,
+        description: role.description,
+        permissionIds:
+          role.rolePermissions?.map((rp) => rp.permission.id) || [],
+      },
+      { excludeExtraneousValues: true },
+    );
   }
 
   static toResponseDtoList(roles: Role[]): ResponseRoleDto[] {

@@ -6,7 +6,7 @@ import {
   UpdateDateColumn,
   OneToMany,
 } from 'typeorm';
-import { Event } from './event.entity';
+import { Event } from '../../events/entities/event.entity';
 
 @Entity('venues')
 export class Venue {

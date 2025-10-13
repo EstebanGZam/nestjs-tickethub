@@ -9,9 +9,10 @@ import {
   JoinColumn,
 } from 'typeorm';
 import { TicketType } from './ticket-type.entity';
-import { EventCategory } from './event-category.event';
-import { Venue } from './venue.entity';
+import { EventCategory } from '../../event-categories/entities/event-category.entity';
+import { Venue } from '../../venues/entities/venue.entity';
 import { Purchase } from 'src/modules/purchases/entities/purchase.entity';
+import { EventStatus } from '../enums/event-status.enum';
 
 @Entity('events')
 export class Event {
@@ -27,6 +28,13 @@ export class Event {
   @Column({ type: 'timestamp with time zone' })
   date: Date;
 
+  @Column({
+    type: 'enum',
+    enum: EventStatus,
+    default: EventStatus.DRAFT,
+  })
+  status: EventStatus;
+
   @ManyToOne(() => EventCategory, (category) => category.events, {
     nullable: false,
   })
@@ -40,12 +48,12 @@ export class Event {
   @OneToMany(() => TicketType, (ticketType) => ticketType.event)
   ticketTypes: TicketType[];
 
+  @OneToMany(() => Purchase, (purchase) => purchase.event)
+  purchases: Purchase[];
+
   @CreateDateColumn()
   createdAt: Date;
 
   @UpdateDateColumn()
   updatedAt: Date;
-
-  @OneToMany(() => Purchase, (purchase) => purchase.event)
-  purchases: Purchase[];
 }

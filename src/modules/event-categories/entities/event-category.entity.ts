@@ -6,7 +6,7 @@ import {
   CreateDateColumn,
   UpdateDateColumn,
 } from 'typeorm';
-import { Event } from './event.entity';
+import { Event } from '../../events/entities/event.entity';
 
 @Entity('event_categories')
 export class EventCategory {
