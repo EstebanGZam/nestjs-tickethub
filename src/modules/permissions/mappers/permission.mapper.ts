@@ -1,4 +1,4 @@
-import { plainToClass } from 'class-transformer';
+import { plainToInstance } from 'class-transformer';
 import { Permission } from '../entities/permission.entity';
 import { CreatePermissionDto } from '../dtos/create-permission.dto';
 import { UpdatePermissionDto } from '../dtos/update-permission.dto';
@@ -17,11 +17,15 @@ export class PermissionMapper {
   }
 
   static toResponseDto(permission: Permission): ResponsePermissionDto {
-    return plainToClass(ResponsePermissionDto, {
-      id: permission.id,
-      name: permission.name,
-      description: permission.description,
-    });
+    return plainToInstance(
+      ResponsePermissionDto,
+      {
+        id: permission.id,
+        name: permission.name,
+        description: permission.description,
+      },
+      { excludeExtraneousValues: true },
+    );
   }
 
   static toResponseDtoList(permissions: Permission[]): ResponsePermissionDto[] {

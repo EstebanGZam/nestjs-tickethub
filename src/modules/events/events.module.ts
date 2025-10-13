@@ -5,8 +5,8 @@ import { EventsService } from './events.service';
 import { EventsController } from './events.controller';
 import { Event } from './entities/event.entity';
 import { TicketType } from './entities/ticket-type.entity';
-import { EventCategory } from './entities/event-category.event';
-import { Venue } from './entities/venue.entity';
+import { EventCategory } from '../event-categories/entities/event-category.entity';
+import { Venue } from '../venues/entities/venue.entity';
 
 @Module({
   imports: [

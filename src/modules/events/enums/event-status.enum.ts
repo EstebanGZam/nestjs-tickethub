@@ -1,0 +1,8 @@
+export enum EventStatus {
+  DRAFT = 'DRAFT',
+  PRE_SALE = 'PRE_SALE',
+  ACTIVE = 'ACTIVE',
+  SUSPENDED = 'SUSPENDED',
+  CANCELLED = 'CANCELLED',
+  FINISHED = 'FINISHED',
+}

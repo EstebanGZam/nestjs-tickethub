@@ -12,7 +12,8 @@ import { Type } from 'class-transformer';
 
 export class CreateTicketTypeDto {
   @ApiProperty({
-    description: 'Ticket type name',
+    description:
+      'Ticket type name (e.g., VIP, General, Preferente, Early Bird)',
     example: 'VIP',
     maxLength: 120,
   })
@@ -42,7 +43,9 @@ export class CreateTicketTypeDto {
   price: number;
 
   @ApiProperty({
-    description: 'Available quantity of tickets',
+    description:
+      'Available quantity of tickets for this type. ' +
+      'This stock will be decremented when tickets are purchased.',
     example: 100,
     minimum: 1,
   })
