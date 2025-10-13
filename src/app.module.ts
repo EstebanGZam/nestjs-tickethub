@@ -4,6 +4,8 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthModule } from './modules/auth/auth.module';
 import { UsersModule } from './modules/users/users.module';
 import { EventsModule } from './modules/events/events.module';
+import { VenuesModule } from './modules/venues/venues.module';
+import { EventCategoriesModule } from './modules/event-categories/event-categories.module';
 import { TicketsModule } from './modules/tickets/tickets.module';
 import { PurchasesModule } from './modules/purchases/purchases.module';
 import { RolesModule } from './modules/roles/roles.module';
@@ -30,6 +32,8 @@ import { PermissionsModule } from './modules/permissions/permissions.module';
     }),
     AuthModule,
     UsersModule,
+    VenuesModule,
+    EventCategoriesModule,
     EventsModule,
     TicketsModule,
     PurchasesModule,
