@@ -1,11 +1,11 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { AuthModule } from './auth/auth.module';
-import { UsersModule } from './users/users.module';
-import { EventsModule } from './events/events.module';
-import { TicketsModule } from './tickets/tickets.module';
-import { PurchasesModule } from './purchases/purchases.module';
+import { AuthModule } from './modules/auth/auth.module';
+import { UsersModule } from './modules/users/users.module';
+import { TicketsModule } from './modules/tickets/tickets.module';
+import { PurchasesModule } from './modules/purchases/purchases.module';
+import { EventsModule } from './modules/events/events.module';
 
 @Module({
   imports: [
@@ -33,4 +33,4 @@ import { PurchasesModule } from './purchases/purchases.module';
     PurchasesModule,
   ],
 })
-export class AppModule {}
+export class AppModule { }

@@ -1,154 +1,118 @@
+// src/modules/events/events.service.ts
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
-import { InjectModel } from '@nestjs/mongoose';
-import { Event, EventDocument } from './schemas/event.schema';
-import { Model, Types } from 'mongoose';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository, MoreThanOrEqual } from 'typeorm';
+import { Event } from './entities/event.entity';
+import { TicketType } from './entities/ticket-type.entity';
 import { CreateEventDto } from './dto/create-event.dto';
 import { UpdateEventDto } from './dto/update-event.dto';
 import { CreateTicketTypeDto } from './dto/create-ticket-type.dto';
 import { UpdateTicketTypeDto } from './dto/update-ticket-type.dto';
 
-
-export type TicketTypeLean = {
-    _id: Types.ObjectId;
-    category: string;
-    price: number;
-    stock: number;
-    isPublic: boolean;
-};
-
-
-
 @Injectable()
 export class EventsService {
     constructor(
-        @InjectModel(Event.name)
-        private readonly eventModel: Model<EventDocument>,
+        @InjectRepository(Event)
+        private readonly eventRepository: Repository<Event>,
+        @InjectRepository(TicketType)
+        private readonly ticketTypeRepository: Repository<TicketType>,
     ) { }
 
     // ----- Events CRUD -----
-    async create(dto: CreateEventDto) {
-        const doc = await this.eventModel.create(dto);
-        return doc.toObject();
+
+    async create(dto: CreateEventDto): Promise<Event> {
+        const newEvent = this.eventRepository.create(dto);
+        return this.eventRepository.save(newEvent);
     }
 
-    async findAll() {
-        return this.eventModel
-            .find({})
-            .sort({ date: 1, createdAt: -1 })
-            .lean()
-            .exec();
+    async findAll(): Promise<Event[]> {
+        return this.eventRepository.find({
+            order: {
+                date: 'ASC',
+                createdAt: 'DESC',
+            },
+        });
     }
 
-    async findOne(id: string) {
-        const ev = await this.eventModel.findById(id).lean().exec();
-        if (!ev) throw new NotFoundException('Event not found');
-        return ev;
+    async findOne(id: string): Promise<Event> {
+        const event = await this.eventRepository.findOneBy({ id });
+        if (!event) {
+            throw new NotFoundException(`Event with ID "${id}" not found`);
+        }
+        return event;
     }
 
-    async update(id: string, dto: UpdateEventDto) {
-        const ev = await this.eventModel
-            .findByIdAndUpdate(id, dto, { new: true })
-            .lean()
-            .exec();
-        if (!ev) throw new NotFoundException('Event not found');
-        return ev;
+    async update(id: string, dto: UpdateEventDto): Promise<Event> {
+        const event = await this.eventRepository.preload({ id, ...dto });
+        if (!event) {
+            throw new NotFoundException(`Event with ID "${id}" not found`);
+        }
+        return this.eventRepository.save(event);
     }
 
-    async remove(id: string) {
-        const res = await this.eventModel.deleteOne({ _id: id }).exec();
-        return res.deletedCount === 1;
+    // 👇 CORREGIDO: Retorna Promise<void>
+    async remove(id: string): Promise<void> {
+        const result = await this.eventRepository.delete(id);
+
+        // Si `result.affected` es 0, null, o undefined, lanza error.
+        if (!result.affected) {
+            throw new NotFoundException(`Event with ID "${id}" not found`);
+        }
     }
 
     // ----- Ticket Types -----
-    async listTicketTypes(eventId: string) {
-        const ev = await this.eventModel
-            .findById(eventId, { ticketTypes: 1 })
-            .lean()
-            .exec();
-        if (!ev) throw new NotFoundException('Event not found');
-        return ev.ticketTypes ?? [];
+
+    async listTicketTypes(eventId: string): Promise<TicketType[]> {
+        const event = await this.findOne(eventId);
+        return event.ticketTypes ?? [];
     }
 
-    async createTicketType(
-        eventId: string,
-        dto: CreateTicketTypeDto, // <- recibe el DTO
-    ): Promise<TicketTypeLean> {
-        const payload = {
-            category: dto.category,
-            price: dto.price,
-            stock: dto.stock,
-            isPublic: dto.isPublic ?? true, // <- default si vino undefined
-        };
+    async createTicketType(eventId: string, dto: CreateTicketTypeDto): Promise<TicketType> {
+        const event = await this.findOne(eventId);
+        const newTicketType = this.ticketTypeRepository.create({
+            ...dto,
+            isPublic: dto.isPublic ?? true,
+            event: event,
+        });
+        return this.ticketTypeRepository.save(newTicketType);
+    }
 
-        const res = await this.eventModel
-            .findByIdAndUpdate(
-                eventId,
-                { $push: { ticketTypes: payload } },
-                { new: true, projection: { ticketTypes: 1, _id: 0 } },
-            )
-            .lean<{ ticketTypes: TicketTypeLean[] }>();
-
-        if (!res || !res.ticketTypes?.length) {
-            throw new BadRequestException('No se pudo crear la categoría');
+    async updateTicketType(typeId: string, dto: UpdateTicketTypeDto): Promise<TicketType> {
+        const ticketType = await this.ticketTypeRepository.preload({
+            id: typeId,
+            ...dto,
+        });
+        if (!ticketType) {
+            throw new NotFoundException(`TicketType with ID "${typeId}" not found`);
         }
-        return res.ticketTypes[res.ticketTypes.length - 1];
+        return this.ticketTypeRepository.save(ticketType);
     }
 
-
-    async updateTicketType(eventId: string, typeId: string, dto: UpdateTicketTypeDto) {
-        const ev = await this.eventModel
-            .findOneAndUpdate(
-                { _id: eventId, 'ticketTypes._id': new Types.ObjectId(typeId) },
-                {
-                    $set: Object.fromEntries(
-                        Object.entries(dto).map(([k, v]) => [`ticketTypes.$.${k}`, v])
-                    )
-                },
-                { new: true, projection: { 'ticketTypes.$': 1 } },
-            )
-            .lean()
-            .exec();
-
-        const updated = ev?.ticketTypes?.[0];
-        if (!updated) throw new NotFoundException('Ticket type not found');
-        return updated;
-    }
-
-    async deleteTicketType(eventId: string, typeId: string) {
-        const res = await this.eventModel
-            .updateOne(
-                { _id: eventId },
-                { $pull: { ticketTypes: { _id: new Types.ObjectId(typeId) } } },
-            )
-            .exec();
-        if (res.modifiedCount === 0) {
-            throw new NotFoundException('Ticket type not found');
+    // 👇 CORREGIDO: Retorna Promise<void>
+    async deleteTicketType(typeId: string): Promise<void> {
+        const result = await this.ticketTypeRepository.delete(typeId);
+        if (!result.affected) {
+            throw new NotFoundException(`TicketType with ID "${typeId}" not found`);
         }
-        return true;
     }
 
     // ----- Stock -----
-    /**
-     * Decrementa stock de una categoría. Lanza si no hay stock.
-     */
-    async decrementStock(eventId: string, typeId: string, qty = 1) {
-        if (qty <= 0) throw new BadRequestException('qty must be > 0');
 
-        const res = await this.eventModel
-            .updateOne(
-                {
-                    _id: eventId,
-                    ticketTypes: {
-                        $elemMatch: { _id: new Types.ObjectId(typeId), stock: { $gte: qty } },
-                    },
-                },
-                { $inc: { 'ticketTypes.$.stock': -qty } },
-            )
-            .exec();
+    // 👇 CORREGIDO: Retorna Promise<void> para consistencia
+    async decrementStock(typeId: string, qty: number = 1): Promise<void> {
+        if (qty <= 0) {
+            throw new BadRequestException('Quantity (qty) must be greater than 0');
+        }
 
-        if (res.modifiedCount !== 1) {
+        const result = await this.ticketTypeRepository
+            .createQueryBuilder()
+            .update(TicketType)
+            .set({ stock: () => `stock - ${qty}` })
+            .where("id = :id AND stock >= :qty", { id: typeId, qty })
+            .execute();
+
+        if (result.affected === 0) {
             throw new BadRequestException('Not enough stock or ticket type not found');
         }
-        return true;
     }
 }

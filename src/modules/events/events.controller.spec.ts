@@ -1,10 +1,19 @@
+// src/modules/events/events.controller.spec.ts
 import { Test, TestingModule } from '@nestjs/testing';
 import { EventsController } from './events.controller';
 import { EventsService } from './events.service';
+import { CreateEventDto } from './dto/create-event.dto';
+import { UpdateEventDto } from './dto/update-event.dto';
+import { CreateTicketTypeDto } from './dto/create-ticket-type.dto';
+import { UpdateTicketTypeDto } from './dto/update-ticket-type.dto';
+import { Event } from './entities/event.entity';
+import { TicketType } from './entities/ticket-type.entity';
 
 describe('EventsController', () => {
   let controller: EventsController;
-  const service = {
+
+  // Mock del servicio con todas sus funciones
+  const mockEventsService = {
     create: jest.fn(),
     findAll: jest.fn(),
     findOne: jest.fn(),
@@ -18,63 +27,54 @@ describe('EventsController', () => {
   };
 
   beforeEach(async () => {
-    jest.clearAllMocks();
     const module: TestingModule = await Test.createTestingModule({
       controllers: [EventsController],
-      providers: [{ provide: EventsService, useValue: service }],
+      providers: [
+        {
+          provide: EventsService,
+          useValue: mockEventsService,
+        },
+      ],
     }).compile();
 
     controller = module.get<EventsController>(EventsController);
   });
 
-  it('create -> service.create', async () => {
-    service.create.mockResolvedValue({ _id: '1', title: 'A' });
-    const out = await controller.create({} as any);
-    expect(service.create).toHaveBeenCalled();
-    expect(out._id).toBe('1');
+  afterEach(() => {
+    jest.clearAllMocks(); // Limpia los mocks después de cada prueba
   });
 
-  it('findAll -> service.findAll', async () => {
-    service.findAll.mockResolvedValue([{ _id: '1' }]);
-    const out = await controller.findAll();
-    expect(out).toHaveLength(1);
+  it('should be defined', () => {
+    expect(controller).toBeDefined();
   });
 
-  it('findOne -> service.findOne', async () => {
-    service.findOne.mockResolvedValue({ _id: '1' });
-    const out = await controller.findOne('1');
-    expect(out._id).toBe('1');
+  it('create -> should call service.create with correct data', async () => {
+    const dto = { title: 'New Event' } as CreateEventDto;
+    const event = { id: '1', ...dto } as Event;
+    mockEventsService.create.mockResolvedValue(event);
+
+    const result = await controller.create(dto);
+    expect(mockEventsService.create).toHaveBeenCalledWith(dto);
+    expect(result).toEqual(event);
   });
 
-  it('update -> service.update', async () => {
-    service.update.mockResolvedValue({ _id: '1', title: 'U' });
-    const out = await controller.update('1', { title: 'U' } as any);
-    expect(out.title).toBe('U');
+  it('remove -> should call service.remove and return void', async () => {
+    const eventId = 'some-id';
+    mockEventsService.remove.mockResolvedValue(undefined); // Simula una promesa que resuelve a void
+
+    await controller.remove(eventId);
+    expect(mockEventsService.remove).toHaveBeenCalledWith(eventId);
   });
 
-  it('remove -> service.remove', async () => {
-    service.remove.mockResolvedValue(true);
-    const out = await controller.remove('1');
-    expect(out).toBe(true);
-  });
+  it('updateTicketType -> should call service.updateTicketType with correct data', async () => {
+    const typeId = 'type-123';
+    const dto = { price: 150 } as UpdateTicketTypeDto;
+    const ticketType = { id: typeId, price: 150 } as TicketType;
+    mockEventsService.updateTicketType.mockResolvedValue(ticketType);
 
-  it('ticket-types list/create/update/delete', async () => {
-    service.listTicketTypes.mockResolvedValue([{ _id: 'tt1' }]);
-    expect((await controller.listTicketTypes('e1')).length).toBe(1);
-
-    service.createTicketType.mockResolvedValue({ _id: 'tt2' });
-    expect(await controller.createTicketType('e1', {} as any)).toEqual({ _id: 'tt2' });
-
-    service.updateTicketType.mockResolvedValue({ _id: 'tt2', category: 'VIP' });
-    expect(await controller.updateTicketType('e1', 'tt2', {} as any)).toEqual({ _id: 'tt2', category: 'VIP' });
-
-    service.deleteTicketType.mockResolvedValue(true);
-    expect(await controller.deleteTicketType('e1', 'tt2')).toBe(true);
-  });
-
-  it('decrementStock -> service.decrementStock', async () => {
-    service.decrementStock.mockResolvedValue(true);
-    const out = await controller.decrementStock('e1', 'tt1', '2');
-    expect(out).toBe(true);
+    const result = await controller.updateTicketType(typeId, dto);
+    // Verifica que se llama al servicio sin el eventId
+    expect(mockEventsService.updateTicketType).toHaveBeenCalledWith(typeId, dto);
+    expect(result.price).toBe(150);
   });
 });

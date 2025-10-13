@@ -1,14 +1,14 @@
+// src/modules/events/events.module.ts
 import { Module } from '@nestjs/common';
-import { MongooseModule } from '@nestjs/mongoose';
+import { TypeOrmModule } from '@nestjs/typeorm';
 import { EventsService } from './events.service';
 import { EventsController } from './events.controller';
-import { Event, EventSchema } from './schemas/event.schema';
+import { Event } from './entities/event.entity';
+import { TicketType } from './entities/ticket-type.entity';
 
 @Module({
   imports: [
-    MongooseModule.forFeature([
-      { name: Event.name, schema: EventSchema },
-    ]),
+    TypeOrmModule.forFeature([Event, TicketType]), // 👈 Registra las entidades
   ],
   controllers: [EventsController],
   providers: [EventsService],

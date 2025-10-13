@@ -3,12 +3,14 @@ import {
     Controller,
     Delete,
     Get,
+    HttpCode,
+    HttpStatus,
     Param,
     Patch,
     Post,
     Query,
 } from '@nestjs/common';
-import { ApiBadRequestResponse, ApiBearerAuth, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiBadRequestResponse, ApiNotFoundResponse, ApiOperation, ApiTags, ApiNoContentResponse } from '@nestjs/swagger';
 import { EventsService } from './events.service';
 import { CreateEventDto } from './dto/create-event.dto';
 import { UpdateEventDto } from './dto/update-event.dto';
@@ -16,85 +18,98 @@ import { CreateTicketTypeDto } from './dto/create-ticket-type.dto';
 import { UpdateTicketTypeDto } from './dto/update-ticket-type.dto';
 
 @ApiTags('events')
-@Controller('/api/events')
+@Controller('events') // 👈 CORREGIDO: Eliminado '/api' para evitar duplicidad con el prefijo global
 export class EventsController {
     constructor(private readonly eventsService: EventsService) { }
 
-    // @UseGuards(JwtAuthGuard) // si luego quieres proteger
     @Post()
-    @ApiOperation({ summary: 'Create event' })
+    @ApiOperation({ summary: 'Create a new event' })
     create(@Body() dto: CreateEventDto) {
         return this.eventsService.create(dto);
     }
 
     @Get()
-    @ApiOperation({ summary: 'List events' })
+    @ApiOperation({ summary: 'List all events' })
     findAll() {
         return this.eventsService.findAll();
     }
 
     @Get(':id')
-    @ApiOperation({ summary: 'Get event by id' })
+    @ApiOperation({ summary: 'Get an event by its ID' })
+    @ApiNotFoundResponse({ description: 'Event not found' })
     findOne(@Param('id') id: string) {
         return this.eventsService.findOne(id);
     }
 
     @Patch(':id')
-    @ApiOperation({ summary: 'Update event' })
+    @ApiOperation({ summary: 'Update an event' })
+    @ApiNotFoundResponse({ description: 'Event not found' })
     update(@Param('id') id: string, @Body() dto: UpdateEventDto) {
         return this.eventsService.update(id, dto);
     }
 
     @Delete(':id')
-    @ApiOperation({ summary: 'Delete event' })
-    remove(@Param('id') id: string) {
-        return this.eventsService.remove(id);
+    @HttpCode(HttpStatus.NO_CONTENT) // 👈 AÑADIDO: Devuelve 204 en lugar de 200
+    @ApiOperation({ summary: 'Delete an event' })
+    @ApiNotFoundResponse({ description: 'Event not found' })
+    @ApiNoContentResponse({ description: 'Event deleted successfully' })
+    async remove(@Param('id') id: string): Promise<void> { // 👈 CORREGIDO: El método ahora es async y devuelve Promise<void>
+        await this.eventsService.remove(id);
     }
 
-    // ---- ticket types ----
-    @Get(':id/ticket-types')
-    @ApiOperation({ summary: 'List ticket types for an event' })
-    listTicketTypes(@Param('id') eventId: string) {
+    // ---- Ticket Types ----
+
+    @Get(':eventId/ticket-types')
+    @ApiOperation({ summary: 'List ticket types for a specific event' })
+    @ApiNotFoundResponse({ description: 'Event not found' })
+    listTicketTypes(@Param('eventId') eventId: string) {
         return this.eventsService.listTicketTypes(eventId);
     }
 
     @Post(':eventId/ticket-types')
-    async createTicketType(
+    @ApiOperation({ summary: 'Create a new ticket type for an event' })
+    @ApiNotFoundResponse({ description: 'Event not found' })
+    createTicketType(
         @Param('eventId') eventId: string,
         @Body() dto: CreateTicketTypeDto,
     ) {
         return this.eventsService.createTicketType(eventId, dto);
     }
 
-
-    @Patch(':id/ticket-types/:typeId')
-    @ApiOperation({ summary: 'Update ticket type' })
+    //  RUTA AJUSTADA: Ya no se necesita el ID del evento
+    @Patch('ticket-types/:typeId')
+    @ApiOperation({ summary: 'Update a ticket type' })
+    @ApiNotFoundResponse({ description: 'Ticket type not found' })
     updateTicketType(
-        @Param('id') eventId: string,
         @Param('typeId') typeId: string,
         @Body() dto: UpdateTicketTypeDto,
     ) {
-        return this.eventsService.updateTicketType(eventId, typeId, dto);
+        //  LLAMADA AL SERVICIO AJUSTADA
+        return this.eventsService.updateTicketType(typeId, dto);
     }
 
-    @Delete(':id/ticket-types/:typeId')
-    @ApiOperation({ summary: 'Delete ticket type' })
-    deleteTicketType(
-        @Param('id') eventId: string,
-        @Param('typeId') typeId: string,
-    ) {
-        return this.eventsService.deleteTicketType(eventId, typeId);
+    //  RUTA AJUSTADA: Ya no se necesita el ID del evento
+    @Delete('ticket-types/:typeId')
+    @HttpCode(HttpStatus.NO_CONTENT) // 👈 AÑADIDO
+    @ApiOperation({ summary: 'Delete a ticket type' })
+    @ApiNotFoundResponse({ description: 'Ticket type not found' })
+    @ApiNoContentResponse({ description: 'Ticket type deleted successfully' })
+    async deleteTicketType(@Param('typeId') typeId: string): Promise<void> { // 👈 CORREGIDO
+        await this.eventsService.deleteTicketType(typeId);
     }
 
-    // ---- stock ----
-    @Post(':id/ticket-types/:typeId/decrement-stock')
+    // ---- Stock ----
+
+    //  RUTA AJUSTADA: Ya no se necesita el ID del evento
+    @Post('ticket-types/:typeId/decrement-stock')
+    @HttpCode(HttpStatus.OK) // O 204 si prefieres no devolver nada
     @ApiOperation({ summary: 'Decrement stock for a ticket type' })
-    @ApiBadRequestResponse({ description: 'Not enough stock or invalid qty' })
-    decrementStock(
-        @Param('id') eventId: string,
+    @ApiBadRequestResponse({ description: 'Not enough stock or invalid quantity' })
+    @ApiNotFoundResponse({ description: 'Ticket type not found' })
+    async decrementStock(
         @Param('typeId') typeId: string,
         @Query('qty') qty = '1',
-    ) {
-        return this.eventsService.decrementStock(eventId, typeId, Number(qty));
+    ): Promise<void> { // 👈 CORREGIDO
+        await this.eventsService.decrementStock(typeId, Number(qty));
     }
 }
