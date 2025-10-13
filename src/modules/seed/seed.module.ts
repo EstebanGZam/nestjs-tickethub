@@ -1,7 +1,6 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { SeedService } from './seed.service';
-import { SeedController } from './seed.controller';
 import { User } from '../users/entities/user.entity';
 import { UserRole } from '../users/entities/user-role.entity';
 import { Role } from '../roles/entities/role.entity';
@@ -26,7 +25,6 @@ import { TicketType } from '../events/entities/ticket-type.entity';
       TicketType,
     ]),
   ],
-  controllers: [SeedController],
   providers: [SeedService],
   exports: [SeedService],
 })

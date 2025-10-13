@@ -10,6 +10,7 @@ import { TicketsModule } from './modules/tickets/tickets.module';
 import { PurchasesModule } from './modules/purchases/purchases.module';
 import { RolesModule } from './modules/roles/roles.module';
 import { PermissionsModule } from './modules/permissions/permissions.module';
+import { SeedModule } from './modules/seed/seed.module';
 
 @Module({
   imports: [
@@ -39,6 +40,7 @@ import { PermissionsModule } from './modules/permissions/permissions.module';
     PurchasesModule,
     RolesModule,
     PermissionsModule,
+    SeedModule,
   ],
 })
 export class AppModule {}
