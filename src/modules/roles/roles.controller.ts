@@ -32,8 +32,8 @@ import { Role } from 'src/modules/auth/decorators/role.decorator';
 export class RolesController {
   constructor(private readonly rolesService: RolesService) {}
 
-  //   @UseGuards(JwtAuthGuard, RolesGuard)
-  //   @Role('ADMINISTRATOR')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Role('ADMINISTRATOR')
   @Post()
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Create a new role' })
@@ -48,8 +48,8 @@ export class RolesController {
     return this.rolesService.create(createRoleDto);
   }
 
-  //   @UseGuards(JwtAuthGuard, RolesGuard)
-  //   @Role('ADMINISTRATOR')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Role('ADMINISTRATOR')
   @Get()
   @ApiOperation({ summary: 'Get all roles' })
   @ApiResponse({

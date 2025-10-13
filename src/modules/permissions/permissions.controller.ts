@@ -32,8 +32,8 @@ import { Role } from 'src/modules/auth/decorators/role.decorator';
 export class PermissionsController {
   constructor(private readonly permissionsService: PermissionsService) {}
 
-  //   @UseGuards(JwtAuthGuard, RolesGuard)
-  //   @Role('ADMINISTRATOR')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Role('ADMINISTRATOR')
   @Post()
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Create a new permission' })
