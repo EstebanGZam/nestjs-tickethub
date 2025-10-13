@@ -56,7 +56,22 @@ export class VenuesService {
   }
 
   async remove(id: string): Promise<void> {
-    const venue = await this.findEntityById(id);
+    const venue = await this.venueRepo.findOne({
+      where: { id },
+      relations: ['events'],
+    });
+
+    if (!venue) {
+      throw new NotFoundException(`Venue with ID ${id} not found`);
+    }
+
+    // Check if venue has associated events
+    if (venue.events && venue.events.length > 0) {
+      throw new ConflictException(
+        `Cannot delete venue with associated events. This venue has ${venue.events.length} event(s).`,
+      );
+    }
+
     await this.venueRepo.remove(venue);
   }
 

@@ -58,7 +58,22 @@ export class EventCategoriesService {
   }
 
   async remove(id: string): Promise<void> {
-    const category = await this.findEntityById(id);
+    const category = await this.categoryRepo.findOne({
+      where: { id },
+      relations: ['events'],
+    });
+
+    if (!category) {
+      throw new NotFoundException(`Event category with ID ${id} not found`);
+    }
+
+    // Check if category has associated events
+    if (category.events && category.events.length > 0) {
+      throw new ConflictException(
+        `Cannot delete category with associated events. This category has ${category.events.length} event(s).`,
+      );
+    }
+
     await this.categoryRepo.remove(category);
   }
 
