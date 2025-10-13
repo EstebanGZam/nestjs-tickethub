@@ -5,9 +5,13 @@ import { EventsService } from './events.service';
 import { EventsController } from './events.controller';
 import { Event } from './entities/event.entity';
 import { TicketType } from './entities/ticket-type.entity';
+import { EventCategory } from './entities/event-category.event';
+import { Venue } from './entities/venue.entity';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Event, TicketType])],
+  imports: [
+    TypeOrmModule.forFeature([Event, TicketType, EventCategory, Venue]),
+  ],
   controllers: [EventsController],
   providers: [EventsService],
   exports: [EventsService],
