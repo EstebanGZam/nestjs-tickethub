@@ -1,4 +1,4 @@
-import { Controller, Post, Param } from '@nestjs/common';
+import { Controller, Post, Param, UseGuards } from '@nestjs/common';
 import {
   ApiTags,
   ApiOperation,
@@ -6,6 +6,9 @@ import {
   ApiBearerAuth,
 } from '@nestjs/swagger';
 import { TicketsService } from './tickets.service';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { RolesGuard } from '../auth/guards/roles.guard';
+import { Role } from '../auth/decorators/role.decorator';
 
 @ApiTags('Tickets')
 @ApiBearerAuth()
@@ -14,8 +17,8 @@ export class TicketsController {
   constructor(private readonly ticketsService: TicketsService) {}
 
   @Post('validate/:ticketCode')
-  // @UseGuards(JwtAuthGuard, RolesGuard)
-  // @Roles('Organizador')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Role('Organizador')
   @ApiOperation({ summary: 'Validate a ticket by its code' })
   @ApiResponse({ status: 200, description: 'Ticket validated successfully.' })
   @ApiResponse({
