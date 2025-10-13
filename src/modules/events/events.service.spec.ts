@@ -11,8 +11,6 @@ import { UpdateEventDto } from './dto/update-event.dto';
 import { CreateTicketTypeDto } from './dto/create-ticket-type.dto';
 import { UpdateTicketTypeDto } from './dto/update-ticket-type.dto';
 
-// 👇 TIPO CORREGIDO: Definimos explícitamente las funciones que tendrá nuestro mock.
-// Ya no usamos 'Partial', por lo que TypeScript sabrá que estas funciones siempre existen.
 type MockRepository<T = any> = {
     findOneBy: jest.Mock;
     find: jest.Mock;
@@ -23,7 +21,6 @@ type MockRepository<T = any> = {
     createQueryBuilder: jest.Mock;
 };
 
-// El helper sigue igual, ya que sí crea todas las funciones que el tipo define.
 const createMockRepository = <T = any>(): MockRepository<T> => ({
     findOneBy: jest.fn(),
     find: jest.fn(),
@@ -31,12 +28,7 @@ const createMockRepository = <T = any>(): MockRepository<T> => ({
     save: jest.fn(),
     delete: jest.fn(),
     preload: jest.fn(),
-    createQueryBuilder: jest.fn(() => ({
-        update: jest.fn().mockReturnThis(),
-        set: jest.fn().mockReturnThis(),
-        where: jest.fn().mockReturnThis(),
-        execute: jest.fn(),
-    })),
+    createQueryBuilder: jest.fn(), // Se configurará en las pruebas de `decrementStock`
 });
 
 describe('EventsService', () => {
@@ -45,7 +37,7 @@ describe('EventsService', () => {
     let ticketTypeRepository: MockRepository<TicketType>;
 
     const now = new Date('2025-12-12T20:00:00.000Z');
-    
+
     const baseEvent = {
         id: 'a-uuid-string',
         title: 'Rock Festival 2025',
@@ -140,31 +132,50 @@ describe('EventsService', () => {
 
     // ---- Ticket Types ----
 
-    it('listTicketTypes: should return ticket types for an event or throw', async () => {
-        const eventWithTickets = { ...baseEvent, ticketTypes: [{ id: 'tt1' }] } as unknown as Event;
-        jest.spyOn(service, 'findOne').mockResolvedValue(eventWithTickets);
+    describe('listTicketTypes', () => {
+        it('should return ticket types for an event', async () => {
+            const eventWithTickets = { ...baseEvent, ticketTypes: [{ id: 'tt1' }] } as unknown as Event;
+            jest.spyOn(service, 'findOne').mockResolvedValue(eventWithTickets);
 
-        const list = await service.listTicketTypes(baseEvent.id);
-        expect(list).toHaveLength(1);
+            const list = await service.listTicketTypes(baseEvent.id);
+            expect(list).toHaveLength(1);
+        });
+
+        it('should return an empty array if event has no ticket types', async () => {
+            const eventWithoutTickets = { ...baseEvent, ticketTypes: undefined } as unknown as Event;
+            jest.spyOn(service, 'findOne').mockResolvedValue(eventWithoutTickets);
+
+            const list = await service.listTicketTypes(baseEvent.id);
+            expect(list).toEqual([]);
+        });
     });
 
-    it('createTicketType: should create and return a new ticket type', async () => {
+    describe('createTicketType', () => {
         const createDto: CreateTicketTypeDto = { category: 'VIP', price: 100, stock: 50 };
         const newTicketType = { id: 'tt-new-id', ...createDto } as TicketType;
 
-        jest.spyOn(service, 'findOne').mockResolvedValue(baseEvent);
-        ticketTypeRepository.create.mockReturnValue(newTicketType);
-        ticketTypeRepository.save.mockResolvedValue(newTicketType);
+        beforeEach(() => {
+            jest.spyOn(service, 'findOne').mockResolvedValue(baseEvent);
+            ticketTypeRepository.create.mockReturnValue(newTicketType);
+            ticketTypeRepository.save.mockResolvedValue(newTicketType);
+        });
 
-        const result = await service.createTicketType(baseEvent.id, createDto);
-        expect(ticketTypeRepository.create).toHaveBeenCalledWith({ ...createDto, isPublic: true, event: baseEvent });
-        expect(result).toEqual(newTicketType);
+        it('should create a new ticket type with isPublic defaulting to true', async () => {
+            await service.createTicketType(baseEvent.id, createDto);
+            expect(ticketTypeRepository.create).toHaveBeenCalledWith({ ...createDto, isPublic: true, event: baseEvent });
+        });
+
+        it('should create a new ticket type with isPublic set to false', async () => {
+            const dtoWithPublicFalse = { ...createDto, isPublic: false };
+            await service.createTicketType(baseEvent.id, dtoWithPublicFalse);
+            expect(ticketTypeRepository.create).toHaveBeenCalledWith({ ...dtoWithPublicFalse, event: baseEvent });
+        });
     });
 
     it('updateTicketType: should update a ticket type or throw if not found', async () => {
         const updateDto: UpdateTicketTypeDto = { category: 'New Category' };
         const updatedTicketType = { id: 'tt1', ...updateDto } as TicketType;
-        
+
         ticketTypeRepository.preload.mockResolvedValue(updatedTicketType);
         ticketTypeRepository.save.mockResolvedValue(updatedTicketType);
 
@@ -186,19 +197,34 @@ describe('EventsService', () => {
     // ---- Stock ----
 
     describe('decrementStock', () => {
+        const mockQueryBuilder = {
+            update: jest.fn().mockReturnThis(),
+            set: jest.fn().mockReturnThis(),
+            where: jest.fn().mockReturnThis(),
+            execute: jest.fn(),
+        };
+
+        beforeEach(() => {
+            ticketTypeRepository.createQueryBuilder.mockReturnValue(mockQueryBuilder as any);
+        });
+
+        afterEach(() => {
+            // Limpia los mocks internos del queryBuilder después de cada prueba
+            (mockQueryBuilder.execute as jest.Mock).mockClear();
+        });
+
         it('should decrement stock successfully when sufficient', async () => {
-            const queryBuilder = ticketTypeRepository.createQueryBuilder();
-            (queryBuilder.execute as jest.Mock).mockResolvedValue({ affected: 1 });
+            mockQueryBuilder.execute.mockResolvedValue({ affected: 1 });
 
             await service.decrementStock('tt1', 2);
-            expect(queryBuilder.update).toHaveBeenCalledWith(TicketType);
-            expect(queryBuilder.set).toHaveBeenCalledWith({ stock: expect.any(Function) });
-            expect(queryBuilder.where).toHaveBeenCalledWith("id = :id AND stock >= :qty", { id: 'tt1', qty: 2 });
+
+            expect(mockQueryBuilder.update).toHaveBeenCalledWith(TicketType);
+            expect(mockQueryBuilder.set).toHaveBeenCalledWith({ stock: expect.any(Function) });
+            expect(mockQueryBuilder.where).toHaveBeenCalledWith("id = :id AND stock >= :qty", { id: 'tt1', qty: 2 });
         });
 
         it('should throw BadRequestException for insufficient stock', async () => {
-            const queryBuilder = ticketTypeRepository.createQueryBuilder();
-            (queryBuilder.execute as jest.Mock).mockResolvedValue({ affected: 0 });
+            mockQueryBuilder.execute.mockResolvedValue({ affected: 0 });
 
             await expect(service.decrementStock('tt1', 3)).rejects.toThrow(BadRequestException);
             await expect(service.decrementStock('tt1', 3)).rejects.toThrow('Not enough stock or ticket type not found');

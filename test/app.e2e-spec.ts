@@ -1,79 +1,146 @@
-import { INestApplication } from '@nestjs/common';
-import { Test } from '@nestjs/testing';
-import { MongooseModule } from '@nestjs/mongoose';
-import request from 'supertest';
-import { MongoMemoryServer } from 'mongodb-memory-server';
-import { EventsModule } from '../src/events/events.module';
+// test/app.e2e-spec.ts
+import { Test, TestingModule } from '@nestjs/testing';
+import { INestApplication, ValidationPipe } from '@nestjs/common';
+const request = require('supertest');
+import { AppModule } from '../src/app.module';
+import { EventsService } from '../src/modules/events/events.service';
 
-describe('Events e2e', () => {
+describe('EventsController (e2e)', () => {
   let app: INestApplication;
-  let mongod: MongoMemoryServer;
+  let eventsService: EventsService;
+
+  // Almacenaremos los IDs creados para limpiarlos después
+  const createdEventIds: string[] = [];
 
   beforeAll(async () => {
-    mongod = await MongoMemoryServer.create();
-    const uri = mongod.getUri();
-
-    const moduleRef = await Test.createTestingModule({
-      imports: [
-        MongooseModule.forRoot(uri),
-        EventsModule,
-      ],
+    const moduleFixture: TestingModule = await Test.createTestingModule({
+      imports: [AppModule],
     }).compile();
 
-    app = moduleRef.createNestApplication();
+    app = moduleFixture.createNestApplication();
+
+    // Es importante aplicar los mismos pipes globales que en main.ts
     app.setGlobalPrefix('api');
+    app.useGlobalPipes(
+      new ValidationPipe({
+        whitelist: true,
+        forbidNonWhitelisted: true,
+        transform: true,
+      }),
+    );
+
     await app.init();
+
+    // Obtenemos una instancia del servicio para limpiar la base de datos
+    eventsService = moduleFixture.get<EventsService>(EventsService);
   });
 
   afterAll(async () => {
+    // Limpieza: elimina todos los eventos creados durante las pruebas
+    for (const id of createdEventIds) {
+      try {
+        await eventsService.remove(id);
+      } catch (error) {
+        // Ignora si el evento ya fue eliminado en alguna prueba
+      }
+    }
     await app.close();
-    await mongod.stop();
   });
 
-  it('POST /api/events -> create', async () => {
-    const res = await request(app.getHttpServer())
-      .post('/api/events')
-      .send({
-        title: 'Rock Fest',
-        description: 'Live',
-        date: '2026-01-01T20:00:00.000Z',
-        location: 'Stadium',
-        isPublic: true,
-      })
-      .expect(201);
+  describe('/events (POST)', () => {
+    it('should create a new event', async () => {
+      const createEventDto = {
+        title: 'E2E Test Concert',
+        description: 'A concert for testing purposes',
+        date: '2028-10-10T20:00:00.000Z',
+        location: 'Test Stadium',
+      };
 
-    expect(res.body._id).toBeDefined();
+      const response = await request(app.getHttpServer())
+        .post('/api/events')
+        .send(createEventDto)
+        .expect(201);
+
+      expect(response.body).toEqual(
+        expect.objectContaining({
+          id: expect.any(String),
+          title: 'E2E Test Concert',
+          isPublic: true, // Verifica el valor por defecto
+        }),
+      );
+
+      // Guarda el ID para la limpieza posterior
+      createdEventIds.push(response.body.id);
+    });
+
+    it('should fail if title is missing', () => {
+      return request(app.getHttpServer())
+        .post('/api/events')
+        .send({
+          date: '2028-10-10T20:00:00.000Z',
+          location: 'Test Stadium',
+        })
+        .expect(400); // Bad Request por la validación del DTO
+    });
   });
 
-  it('GET /api/events -> list, then add ticket type and decrement stock', async () => {
-    // list
-    const list = await request(app.getHttpServer()).get('/api/events').expect(200);
-    expect(Array.isArray(list.body)).toBe(true);
-    const eventId = list.body[0]._id as string;
+  describe('/events (GET)', () => {
+    it('should return an array of events', async () => {
+      const response = await request(app.getHttpServer())
+        .get('/api/events')
+        .expect(200);
 
-    // add ticket type
-    const add = await request(app.getHttpServer())
-      .post(`/api/events/${eventId}/ticket-types`)
-      .send({ category: 'VIP', price: 150, stock: 2, isPublic: true })
-      .expect(201);
-    const typeId = add.body._id as string;
-
-    // decrement ok
-    await request(app.getHttpServer())
-      .post(`/api/events/${eventId}/ticket-types/${typeId}/decrement-stock?qty=1`)
-      .expect(201);
-
-    // decrement fail (excede stock)
-    await request(app.getHttpServer())
-      .post(`/api/events/${eventId}/ticket-types/${typeId}/decrement-stock?qty=5`)
-      .expect(400);
+      expect(Array.isArray(response.body)).toBe(true);
+      expect(response.body.length).toBeGreaterThan(0);
+    });
   });
 
-  it('GET /api/events/:id -> 200 & 404', async () => {
-    const list = await request(app.getHttpServer()).get('/api/events').expect(200);
-    const id = list.body[0]._id as string;
+  describe('/events/:id (GET, PATCH, DELETE)', () => {
+    let eventId: string;
 
-    await request(app.getHttpServer()).get(`/api/events/${id}`).expect(200);
-    await request(app.getHttpServer()).get(`/api/events/66f5e2b2f0f0f0f0f0f0f0f0`).expect(404);
+    // Antes de las pruebas de este bloque, crea un evento para usarlo
+    beforeAll(async () => {
+      const createEventDto = {
+        title: 'Event to be modified',
+        date: '2029-11-11T20:00:00.000Z',
+        location: 'Another Stadium',
+      };
+      const response = await request(app.getHttpServer())
+        .post('/api/events')
+        .send(createEventDto);
+
+      eventId = response.body.id;
+      createdEventIds.push(eventId);
+    });
+
+    it('should get a single event by id', async () => {
+      const response = await request(app.getHttpServer())
+        .get(`/api/events/${eventId}`)
+        .expect(200);
+
+      expect(response.body.id).toBe(eventId);
+      expect(response.body.title).toBe('Event to be modified');
+    });
+
+    it('should update an event', async () => {
+      const updateDto = { title: 'Updated Event Title' };
+      const response = await request(app.getHttpServer())
+        .patch(`/api/events/${eventId}`)
+        .send(updateDto)
+        .expect(200);
+
+      expect(response.body.title).toBe('Updated Event Title');
+    });
+
+    it('should delete an event', async () => {
+      await request(app.getHttpServer())
+        .delete(`/api/events/${eventId}`)
+        .expect(204); // No Content
+
+      // Verifica que el evento ya no existe
+      await request(app.getHttpServer())
+        .get(`/api/events/${eventId}`)
+        .expect(404); // Not Found
+    });
   });
 });
