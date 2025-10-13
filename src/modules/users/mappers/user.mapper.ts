@@ -1,4 +1,4 @@
-import { plainToClass } from 'class-transformer';
+import { plainToInstance } from 'class-transformer';
 import { User } from '../entities/user.entity';
 import { CreateUserDto } from '../dtos/create-user.dto';
 import { UpdateUserDto } from '../dtos/update-user.dto';
@@ -15,14 +15,18 @@ export class UserMapper {
   }
 
   static toResponseDto(user: User): ResponseUserDto {
-    return plainToClass(ResponseUserDto, {
-      id: user.id,
-      firstName: user.firstName,
-      lastName: user.lastName,
-      email: user.email,
-      createdAt: user.createdAt,
-      roleIds: user.userRoles?.map((userRole) => userRole.role.id) || [],
-    });
+    return plainToInstance(
+      ResponseUserDto,
+      {
+        id: user.id,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        email: user.email,
+        createdAt: user.createdAt,
+        roleIds: user.userRoles?.map((userRole) => userRole.role.id) || [],
+      },
+      { excludeExtraneousValues: true },
+    );
   }
 
   static toResponseDtoList(users: User[]): ResponseUserDto[] {
