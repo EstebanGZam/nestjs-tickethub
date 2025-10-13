@@ -25,6 +25,9 @@ export class User {
   @Column({ name: 'password_hash', nullable: false })
   passwordHash: string;
 
+  @Column({ name: 'refresh_token_hash', type: 'varchar', nullable: true })
+  refreshTokenHash?: string | null;
+
   @CreateDateColumn({
     name: 'created_at',
     type: 'timestamp',

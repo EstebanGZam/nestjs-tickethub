@@ -112,6 +112,15 @@ export class UsersService {
     return UserMapper.toResponseDto(updatedUser);
   }
 
+  async updateRefreshToken(
+    userId: string,
+    refreshTokenHash: string | null,
+  ): Promise<void> {
+    await this.userRepo.update(userId, {
+      refreshTokenHash: refreshTokenHash === null ? null : refreshTokenHash,
+    });
+  }
+
   async remove(id: string): Promise<void> {
     const user = await this.findEntityById(id);
     await this.userRoleRepo.delete({ userId: id });
@@ -129,6 +138,13 @@ export class UsersService {
     }
 
     return bcrypt.compare(password, user.passwordHash);
+  }
+
+  async findUserWithPasswordByEmail(email: string): Promise<User | null> {
+    return this.userRepo.findOne({
+      where: { email },
+      relations: ['userRoles', 'userRoles.role'],
+    });
   }
 
   private async findEntityById(id: string): Promise<User> {
