@@ -9,6 +9,8 @@ import {
   Patch,
   Post,
   Query,
+  UseGuards,
+  Req,
 } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
@@ -17,6 +19,8 @@ import {
   ApiTags,
   ApiNoContentResponse,
   ApiResponse,
+  ApiBearerAuth,
+  ApiForbiddenResponse,
 } from '@nestjs/swagger';
 import { EventsService } from './events.service';
 import { CreateEventDto } from './dto/create-event.dto';
@@ -26,8 +30,13 @@ import { UpdateTicketTypeDto } from './dto/update-ticket-type.dto';
 import { ResponseEventDto } from './dto/response-event.dto';
 import { ResponseTicketTypeDto } from './dto/response-ticket-type.dto';
 import { UpdateEventStatusDto } from './dto/update-event-status.dto';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { PermissionsGuard } from '../auth/guards/permissions.guard';
+import { RequirePermission } from '../auth/decorators/permissions.decorator';
+import { PermissionEnum } from '../auth/enums/permissions.enum';
 
 @ApiTags('Events')
+@ApiBearerAuth()
 @Controller('events')
 export class EventsController {
   constructor(private readonly eventsService: EventsService) {}
@@ -37,12 +46,15 @@ export class EventsController {
   // 2. Created at least one Venue (POST /venues)
   // Use GET endpoints to retrieve existing IDs if needed
 
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermission(PermissionEnum.CREATE_EVENT)
   @Post()
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({
-    summary: 'Create a new event',
+    summary: 'Create a new event (ORGANIZER only)',
     description:
-      'Creates a new event. Requires existing Event Category and Venue. ' +
+      'Creates a new event in DRAFT status. Only users with ORGANIZER role can create events. ' +
+      'The event is assigned to the authenticated user as organizer. ' +
       'Prerequisites: 1) Create category via POST /event-categories, ' +
       '2) Create venue via POST /venues, ' +
       '3) Use their IDs in categoryId and venueId fields.',
@@ -59,15 +71,26 @@ export class EventsController {
   @ApiNotFoundResponse({
     description: 'Category or Venue not found with provided IDs',
   })
-  async create(@Body() dto: CreateEventDto): Promise<ResponseEventDto> {
-    return this.eventsService.create(dto);
+  @ApiForbiddenResponse({
+    description: 'User does not have CREATE_EVENT permission',
+  })
+  async create(
+    @Body() dto: CreateEventDto,
+    @Req() req: { user: { id: string } },
+  ): Promise<ResponseEventDto> {
+    return this.eventsService.create(dto, req.user.id);
   }
 
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermission(PermissionEnum.VIEW_EVENTS)
   @Get()
   @ApiOperation({
     summary: 'List all events',
     description:
-      'Retrieves all events with their complete category and venue information. ' +
+      'Retrieves events based on user role: ' +
+      'BUYER/authenticated users see only approved events. ' +
+      'ORGANIZER sees only their own events. ' +
+      'ADMIN sees all events. ' +
       'Results are ordered by event date (ascending).',
   })
   @ApiResponse({
@@ -76,27 +99,51 @@ export class EventsController {
       'Events retrieved successfully with embedded category and venue data',
     type: [ResponseEventDto],
   })
-  async findAll(): Promise<ResponseEventDto[]> {
-    return this.eventsService.findAll();
+  @ApiForbiddenResponse({
+    description: 'User does not have VIEW_EVENTS permission',
+  })
+  async findAll(
+    @Req() req: { user: { id: string; permissions: string[] } },
+  ): Promise<ResponseEventDto[]> {
+    return this.eventsService.findAll(req.user);
   }
 
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermission(PermissionEnum.VIEW_EVENTS)
   @Get(':id')
-  @ApiOperation({ summary: 'Get an event by its ID' })
+  @ApiOperation({
+    summary: 'Get an event by its ID',
+    description:
+      'Retrieves a single event. Access rules: ' +
+      'BUYER sees only approved events. ' +
+      'ORGANIZER sees only their own events. ' +
+      'ADMIN sees all events.',
+  })
   @ApiResponse({
     status: 200,
     description: 'Event found',
     type: ResponseEventDto,
   })
   @ApiNotFoundResponse({ description: 'Event not found' })
-  async findOne(@Param('id') id: string): Promise<ResponseEventDto> {
-    return this.eventsService.findOne(id);
+  @ApiForbiddenResponse({
+    description: 'User cannot access this event',
+  })
+  async findOne(
+    @Param('id') id: string,
+    @Req() req: { user: { id: string; permissions: string[] } },
+  ): Promise<ResponseEventDto> {
+    return this.eventsService.findOne(id, req.user);
   }
 
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermission(PermissionEnum.UPDATE_EVENT)
   @Patch(':id')
   @ApiOperation({
     summary: 'Update an event',
     description:
       'Updates an existing event. All fields are optional. ' +
+      'ORGANIZER can only update their own events. ' +
+      'ADMIN can update any event. ' +
       'If updating categoryId or venueId, the referenced resources must exist.',
   })
   @ApiResponse({
@@ -108,18 +155,26 @@ export class EventsController {
     description: 'Event, Category, or Venue not found',
   })
   @ApiBadRequestResponse({ description: 'Invalid input data' })
+  @ApiForbiddenResponse({
+    description: 'User cannot update this event',
+  })
   async update(
     @Param('id') id: string,
     @Body() dto: UpdateEventDto,
+    @Req() req: { user: { id: string; permissions: string[] } },
   ): Promise<ResponseEventDto> {
-    return this.eventsService.update(id, dto);
+    return this.eventsService.update(id, dto, req.user);
   }
 
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermission(PermissionEnum.CHANGE_EVENT_STATUS)
   @Patch(':id/status')
   @ApiOperation({
     summary: 'Update event status',
     description:
       'Changes the status of an event. ' +
+      'ORGANIZER can change status of their own events (except APPROVE). ' +
+      'ADMIN can approve/reject events and change any status. ' +
       'Validates that ACTIVE/PRE_SALE events have at least one ticket type. ' +
       'Cannot change status of FINISHED or CANCELLED events. ' +
       'Cannot revert to DRAFT status once published.',
@@ -134,23 +189,46 @@ export class EventsController {
     description:
       'Invalid status transition (e.g., activating without ticket types, reverting to DRAFT)',
   })
+  @ApiForbiddenResponse({
+    description: 'User cannot change status of this event',
+  })
   async updateStatus(
     @Param('id') id: string,
     @Body() updateStatusDto: UpdateEventStatusDto,
+    @Req() req: { user: { id: string; permissions: string[] } },
   ): Promise<ResponseEventDto> {
-    return this.eventsService.updateStatus(id, updateStatusDto);
+    return this.eventsService.updateStatus(id, updateStatusDto, req.user);
   }
 
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermission(PermissionEnum.DELETE_EVENT)
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiOperation({ summary: 'Delete an event' })
+  @ApiOperation({
+    summary: 'Delete an event',
+    description:
+      'Deletes an event. ' +
+      'ORGANIZER can delete their own events only if they have no purchases. ' +
+      'ADMIN can delete any event.',
+  })
   @ApiNotFoundResponse({ description: 'Event not found' })
   @ApiNoContentResponse({ description: 'Event deleted successfully' })
-  async remove(@Param('id') id: string): Promise<void> {
-    await this.eventsService.remove(id);
+  @ApiBadRequestResponse({
+    description: 'Cannot delete event with existing purchases',
+  })
+  @ApiForbiddenResponse({
+    description: 'User cannot delete this event',
+  })
+  async remove(
+    @Param('id') id: string,
+    @Req() req: { user: { id: string; permissions: string[] } },
+  ): Promise<void> {
+    await this.eventsService.remove(id, req.user);
   }
 
   // ---- Ticket Types ----
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermission(PermissionEnum.VIEW_EVENTS)
   @Get(':eventId/ticket-types')
   @ApiOperation({
     summary: 'List ticket types for a specific event',
@@ -164,19 +242,27 @@ export class EventsController {
     type: [ResponseTicketTypeDto],
   })
   @ApiNotFoundResponse({ description: 'Event not found' })
+  @ApiForbiddenResponse({
+    description: 'User cannot access this event',
+  })
   async listTicketTypes(
     @Param('eventId') eventId: string,
+    @Req() req: { user: { id: string; permissions: string[] } },
   ): Promise<ResponseTicketTypeDto[]> {
-    return this.eventsService.listTicketTypes(eventId);
+    return this.eventsService.listTicketTypes(eventId, req.user);
   }
 
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermission(PermissionEnum.MANAGE_TICKET_TYPES)
   @Post(':eventId/ticket-types')
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({
     summary: 'Create a new ticket type for an event',
     description:
       'Creates a ticket type (e.g., VIP, General, Preferente) for an existing event. ' +
-      'The event must exist before creating ticket types. Each event can have multiple ticket types.',
+      'ORGANIZER can only create ticket types for their own events. ' +
+      'ADMIN can create ticket types for any event. ' +
+      'The event must exist before creating ticket types.',
   })
   @ApiResponse({
     status: 201,
@@ -187,18 +273,26 @@ export class EventsController {
     description: 'Event not found. Create the event first via POST /events',
   })
   @ApiBadRequestResponse({ description: 'Invalid input data' })
+  @ApiForbiddenResponse({
+    description: 'User cannot manage ticket types for this event',
+  })
   async createTicketType(
     @Param('eventId') eventId: string,
     @Body() dto: CreateTicketTypeDto,
+    @Req() req: { user: { id: string; permissions: string[] } },
   ): Promise<ResponseTicketTypeDto> {
-    return this.eventsService.createTicketType(eventId, dto);
+    return this.eventsService.createTicketType(eventId, dto, req.user);
   }
 
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermission(PermissionEnum.MANAGE_TICKET_TYPES)
   @Patch('ticket-types/:typeId')
   @ApiOperation({
     summary: 'Update a ticket type',
     description:
       'Updates an existing ticket type. All fields are optional. ' +
+      'ORGANIZER can only update ticket types for their own events. ' +
+      'ADMIN can update any ticket type. ' +
       'Useful for adjusting prices, quantities, or descriptions.',
   })
   @ApiResponse({
@@ -208,23 +302,43 @@ export class EventsController {
   })
   @ApiNotFoundResponse({ description: 'Ticket type not found' })
   @ApiBadRequestResponse({ description: 'Invalid input data' })
+  @ApiForbiddenResponse({
+    description: 'User cannot update this ticket type',
+  })
   async updateTicketType(
     @Param('typeId') typeId: string,
     @Body() dto: UpdateTicketTypeDto,
+    @Req() req: { user: { id: string; permissions: string[] } },
   ): Promise<ResponseTicketTypeDto> {
-    return this.eventsService.updateTicketType(typeId, dto);
+    return this.eventsService.updateTicketType(typeId, dto, req.user);
   }
 
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermission(PermissionEnum.MANAGE_TICKET_TYPES)
   @Delete('ticket-types/:typeId')
   @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiOperation({ summary: 'Delete a ticket type' })
+  @ApiOperation({
+    summary: 'Delete a ticket type',
+    description:
+      'Deletes a ticket type. ' +
+      'ORGANIZER can only delete ticket types for their own events. ' +
+      'ADMIN can delete any ticket type.',
+  })
   @ApiNotFoundResponse({ description: 'Ticket type not found' })
   @ApiNoContentResponse({ description: 'Ticket type deleted successfully' })
-  async deleteTicketType(@Param('typeId') typeId: string): Promise<void> {
-    await this.eventsService.deleteTicketType(typeId);
+  @ApiForbiddenResponse({
+    description: 'User cannot delete this ticket type',
+  })
+  async deleteTicketType(
+    @Param('typeId') typeId: string,
+    @Req() req: { user: { id: string; permissions: string[] } },
+  ): Promise<void> {
+    await this.eventsService.deleteTicketType(typeId, req.user);
   }
 
   // ---- Stock ----
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermission(PermissionEnum.MANAGE_TICKET_TYPES)
   @Post('ticket-types/:typeId/decrement-stock')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
@@ -241,10 +355,14 @@ export class EventsController {
     description: 'Not enough stock available or invalid quantity (must be > 0)',
   })
   @ApiNotFoundResponse({ description: 'Ticket type not found' })
+  @ApiForbiddenResponse({
+    description: 'User cannot manage stock for this ticket type',
+  })
   async decrementStock(
     @Param('typeId') typeId: string,
     @Query('qty') qty = '1',
+    @Req() req: { user: { id: string; permissions: string[] } },
   ): Promise<void> {
-    await this.eventsService.decrementStock(typeId, Number(qty));
+    await this.eventsService.decrementStock(typeId, Number(qty), req.user);
   }
 }
