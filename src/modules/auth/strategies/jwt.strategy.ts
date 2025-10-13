@@ -13,6 +13,7 @@ interface AuthenticatedUser {
   id: string;
   email: string;
   roles: string[];
+  permissions: string[];
 }
 
 @Injectable()
@@ -35,11 +36,27 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     if (!user) {
       throw new UnauthorizedException('Invalid token: user not found');
     }
+
+    // Extract roles
     const roles = user.userRoles?.map((ur) => ur.role.name) || [];
+
+    // Extract permissions from all roles (deduplicated)
+    const permissionsSet = new Set<string>();
+    user.userRoles?.forEach((userRole) => {
+      userRole.role.rolePermissions?.forEach((rolePermission) => {
+        if (rolePermission.permission?.name) {
+          permissionsSet.add(rolePermission.permission.name);
+        }
+      });
+    });
+
+    const permissions = Array.from(permissionsSet);
+
     return {
       id: user.id,
       email: user.email,
       roles,
+      permissions,
     };
   }
 }

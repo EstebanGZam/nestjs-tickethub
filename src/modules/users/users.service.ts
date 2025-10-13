@@ -143,7 +143,12 @@ export class UsersService {
   async findUserWithPasswordByEmail(email: string): Promise<User | null> {
     return this.userRepo.findOne({
       where: { email },
-      relations: ['userRoles', 'userRoles.role'],
+      relations: [
+        'userRoles',
+        'userRoles.role',
+        'userRoles.role.rolePermissions',
+        'userRoles.role.rolePermissions.permission',
+      ],
     });
   }
 
