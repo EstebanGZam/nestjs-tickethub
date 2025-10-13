@@ -28,7 +28,10 @@ export class TicketType {
   @Column({ type: 'int' })
   quantity: number;
 
-  @ManyToOne(() => Event, (event) => event.ticketTypes, { nullable: false })
+  @ManyToOne(() => Event, (event) => event.ticketTypes, {
+    nullable: false,
+    onDelete: 'CASCADE',
+  })
   @JoinColumn({ name: 'event_id' })
   event: Event;
 

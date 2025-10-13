@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Repository, DataSource } from 'typeorm';
 import { User } from '../users/entities/user.entity';
 import { UserRole } from '../users/entities/user-role.entity';
 import { Role } from '../roles/entities/role.entity';
@@ -10,6 +10,8 @@ import { Event } from '../events/entities/event.entity';
 import { EventCategory } from '../event-categories/entities/event-category.entity';
 import { Venue } from '../venues/entities/venue.entity';
 import { TicketType } from '../events/entities/ticket-type.entity';
+import { PermissionEnum } from '../auth/enums/permissions.enum';
+import { EventStatus } from '../events/enums/event-status.enum';
 import * as bcrypt from 'bcrypt';
 
 @Injectable()
@@ -17,6 +19,7 @@ export class SeedService {
   private readonly logger = new Logger(SeedService.name);
 
   constructor(
+    private readonly dataSource: DataSource,
     @InjectRepository(User)
     private readonly userRepository: Repository<User>,
     @InjectRepository(UserRole)
@@ -49,7 +52,7 @@ export class SeedService {
     const users = await this.seedUsers(roles);
     const categories = await this.seedEventCategories();
     const venues = await this.seedVenues();
-    const events = await this.seedEvents(categories, venues);
+    const events = await this.seedEvents(categories, venues, users);
     await this.seedTicketTypes(events);
 
     const summary = {
@@ -68,29 +71,130 @@ export class SeedService {
 
   private async clearDatabase(): Promise<void> {
     this.logger.log('Clearing existing data...');
-    await this.ticketTypeRepository.delete({});
-    await this.eventRepository.delete({});
-    await this.venueRepository.delete({});
-    await this.eventCategoryRepository.delete({});
-    await this.userRoleRepository.delete({});
-    await this.userRepository.delete({});
-    await this.rolePermissionRepository.delete({});
-    await this.roleRepository.delete({});
-    await this.permissionRepository.delete({});
+
+    // Use raw SQL to truncate all tables with CASCADE
+    // This handles foreign key constraints automatically
+    const queryRunner = this.dataSource.createQueryRunner();
+    await queryRunner.connect();
+
+    try {
+      await queryRunner.startTransaction();
+
+      // Truncate all tables in correct order (or use CASCADE)
+      await queryRunner.query('TRUNCATE TABLE "tickets" CASCADE');
+      await queryRunner.query('TRUNCATE TABLE "purchases" CASCADE');
+      await queryRunner.query('TRUNCATE TABLE "ticket_types" CASCADE');
+      await queryRunner.query('TRUNCATE TABLE "events" CASCADE');
+      await queryRunner.query('TRUNCATE TABLE "venues" CASCADE');
+      await queryRunner.query('TRUNCATE TABLE "event_categories" CASCADE');
+      await queryRunner.query('TRUNCATE TABLE "user_roles" CASCADE');
+      await queryRunner.query('TRUNCATE TABLE "role_permissions" CASCADE');
+      await queryRunner.query('TRUNCATE TABLE "users" CASCADE');
+      await queryRunner.query('TRUNCATE TABLE "roles" CASCADE');
+      await queryRunner.query('TRUNCATE TABLE "permissions" CASCADE');
+
+      await queryRunner.commitTransaction();
+    } catch (error) {
+      await queryRunner.rollbackTransaction();
+      throw error;
+    } finally {
+      await queryRunner.release();
+    }
   }
 
   private async seedPermissions(): Promise<Permission[]> {
     this.logger.log('Seeding permissions...');
+
+    // Define all permissions from the enum
     const permissionsData = [
-      { name: 'create:events', description: 'Create events' },
-      { name: 'read:events', description: 'Read events' },
-      { name: 'update:events', description: 'Update events' },
-      { name: 'delete:events', description: 'Delete events' },
-      { name: 'create:users', description: 'Create users' },
-      { name: 'read:users', description: 'Read users' },
-      { name: 'update:users', description: 'Update users' },
-      { name: 'delete:users', description: 'Delete users' },
-      { name: 'manage:roles', description: 'Manage roles and permissions' },
+      // Event permissions
+      {
+        name: PermissionEnum.VIEW_EVENTS,
+        description: 'View all public/approved events',
+      },
+      { name: PermissionEnum.CREATE_EVENT, description: 'Create new events' },
+      { name: PermissionEnum.UPDATE_EVENT, description: 'Update events' },
+      { name: PermissionEnum.DELETE_EVENT, description: 'Delete events' },
+      {
+        name: PermissionEnum.VIEW_PENDING_EVENTS,
+        description: 'View pending events waiting for approval',
+      },
+      {
+        name: PermissionEnum.APPROVE_EVENT,
+        description: 'Approve or reject events',
+      },
+      {
+        name: PermissionEnum.CHANGE_EVENT_STATUS,
+        description: 'Change event status',
+      },
+
+      // Ticket type permissions
+      {
+        name: PermissionEnum.MANAGE_TICKET_TYPES,
+        description: 'Manage ticket types for events',
+      },
+
+      // Venue permissions
+      { name: PermissionEnum.VIEW_VENUES, description: 'View venues' },
+      { name: PermissionEnum.CREATE_VENUE, description: 'Create venues' },
+      { name: PermissionEnum.UPDATE_VENUE, description: 'Update venues' },
+      { name: PermissionEnum.DELETE_VENUE, description: 'Delete venues' },
+
+      // Event category permissions
+      {
+        name: PermissionEnum.VIEW_EVENT_CATEGORIES,
+        description: 'View event categories',
+      },
+      {
+        name: PermissionEnum.CREATE_EVENT_CATEGORY,
+        description: 'Create event categories',
+      },
+      {
+        name: PermissionEnum.UPDATE_EVENT_CATEGORY,
+        description: 'Update event categories',
+      },
+      {
+        name: PermissionEnum.DELETE_EVENT_CATEGORY,
+        description: 'Delete event categories',
+      },
+
+      // Purchase permissions
+      {
+        name: PermissionEnum.PURCHASE_TICKET,
+        description: 'Purchase tickets',
+      },
+      {
+        name: PermissionEnum.VIEW_PURCHASES,
+        description: 'View own purchases',
+      },
+      {
+        name: PermissionEnum.VIEW_ALL_PURCHASES,
+        description: 'View all purchases in the system',
+      },
+      {
+        name: PermissionEnum.CANCEL_PURCHASE,
+        description: 'Cancel purchases',
+      },
+
+      // User management permissions
+      { name: PermissionEnum.VIEW_USERS, description: 'View users' },
+      { name: PermissionEnum.CREATE_USER, description: 'Create users' },
+      { name: PermissionEnum.UPDATE_USER, description: 'Update users' },
+      { name: PermissionEnum.DELETE_USER, description: 'Delete users' },
+      {
+        name: PermissionEnum.ASSIGN_ROLES,
+        description: 'Assign roles to users',
+      },
+
+      // Role and permission management
+      {
+        name: PermissionEnum.MANAGE_ROLES,
+        description: 'Manage roles',
+      },
+      {
+        name: PermissionEnum.MANAGE_PERMISSIONS,
+        description: 'Manage permissions',
+      },
     ];
 
     const permissions: Permission[] = [];
@@ -99,35 +203,39 @@ export class SeedService {
       permissions.push(await this.permissionRepository.save(permission));
     }
 
+    this.logger.log(`Created ${permissions.length} permissions`);
     return permissions;
   }
 
   private async seedRoles(permissions: Permission[]): Promise<Role[]> {
     this.logger.log('Seeding roles...');
 
-    // Create roles
+    // Create ADMIN role
     const adminRole = await this.roleRepository.save(
       this.roleRepository.create({
-        name: 'admin',
-        description: 'Administrator with full access',
+        name: 'ADMINISTRATOR',
+        description: 'Administrator with full access to the system',
       }),
     );
 
-    const userRole = await this.roleRepository.save(
-      this.roleRepository.create({
-        name: 'user',
-        description: 'Regular user',
-      }),
-    );
-
+    // Create ORGANIZER role
     const organizerRole = await this.roleRepository.save(
       this.roleRepository.create({
-        name: 'organizer',
-        description: 'Event organizer',
+        name: 'ORGANIZER',
+        description: 'Event organizer - can create and manage their own events',
       }),
     );
 
-    // Assign permissions to admin role (all permissions)
+    // Create BUYER role
+    const buyerRole = await this.roleRepository.save(
+      this.roleRepository.create({
+        name: 'BUYER',
+        description: 'Buyer - can view events and purchase tickets',
+      }),
+    );
+
+    // Assign ALL permissions to ADMIN
+    this.logger.log('Assigning permissions to ADMINISTRATOR role...');
     for (const permission of permissions) {
       await this.rolePermissionRepository.save(
         this.rolePermissionRepository.create({
@@ -137,56 +245,114 @@ export class SeedService {
       );
     }
 
-    // Assign read permissions to user role
-    for (const permission of permissions.filter((p) =>
-      p.name.startsWith('read:'),
-    )) {
-      await this.rolePermissionRepository.save(
-        this.rolePermissionRepository.create({
-          roleId: userRole.id,
-          permissionId: permission.id,
-        }),
+    // Assign ORGANIZER permissions
+    this.logger.log('Assigning permissions to ORGANIZER role...');
+    const organizerPermissions = [
+      PermissionEnum.VIEW_EVENTS,
+      PermissionEnum.CREATE_EVENT,
+      PermissionEnum.UPDATE_EVENT,
+      PermissionEnum.DELETE_EVENT,
+      PermissionEnum.CHANGE_EVENT_STATUS,
+      PermissionEnum.MANAGE_TICKET_TYPES,
+      PermissionEnum.VIEW_VENUES,
+      PermissionEnum.VIEW_EVENT_CATEGORIES,
+    ];
+
+    for (const permName of organizerPermissions) {
+      const permission = permissions.find(
+        (p) => p.name === (permName as string),
       );
+      if (permission) {
+        await this.rolePermissionRepository.save(
+          this.rolePermissionRepository.create({
+            roleId: organizerRole.id,
+            permissionId: permission.id,
+          }),
+        );
+      }
     }
 
-    // Assign event permissions to organizer role
-    for (const permission of permissions.filter((p) =>
-      p.name.includes('events'),
-    )) {
-      await this.rolePermissionRepository.save(
-        this.rolePermissionRepository.create({
-          roleId: organizerRole.id,
-          permissionId: permission.id,
-        }),
+    // Assign BUYER permissions
+    this.logger.log('Assigning permissions to BUYER role...');
+    const buyerPermissions = [
+      PermissionEnum.VIEW_EVENTS,
+      PermissionEnum.PURCHASE_TICKET,
+      PermissionEnum.VIEW_PURCHASES,
+      PermissionEnum.VIEW_VENUES,
+      PermissionEnum.VIEW_EVENT_CATEGORIES,
+    ];
+
+    for (const permName of buyerPermissions) {
+      const permission = permissions.find(
+        (p) => p.name === (permName as string),
       );
+      if (permission) {
+        await this.rolePermissionRepository.save(
+          this.rolePermissionRepository.create({
+            roleId: buyerRole.id,
+            permissionId: permission.id,
+          }),
+        );
+      }
     }
 
-    return [adminRole, userRole, organizerRole];
+    this.logger.log('Created 3 roles with permissions');
+    return [adminRole, organizerRole, buyerRole];
   }
 
   private async seedUsers(roles: Role[]): Promise<User[]> {
     this.logger.log('Seeding users...');
-    const adminRole = roles.find((r) => r.name === 'admin');
-    const userRole = roles.find((r) => r.name === 'user');
 
-    const hashedPassword = await bcrypt.hash('admin123', 10);
+    const adminRole = roles.find((r) => r.name === 'ADMINISTRATOR');
+    const organizerRole = roles.find((r) => r.name === 'ORGANIZER');
+    const buyerRole = roles.find((r) => r.name === 'BUYER');
 
-    // Create admin user
+    const hashedPassword = await bcrypt.hash('Password123!', 12);
+
+    // Create ADMIN user
     const adminUser = await this.userRepository.save(
       this.userRepository.create({
         firstName: 'Admin',
-        lastName: 'User',
+        lastName: 'System',
         email: 'admin@tickethub.com',
         passwordHash: hashedPassword,
       }),
     );
 
-    // Create regular user
-    const regularUser = await this.userRepository.save(
+    // Create ORGANIZER users
+    const organizer1 = await this.userRepository.save(
       this.userRepository.create({
-        firstName: 'John',
-        lastName: 'Doe',
-        email: 'user@tickethub.com',
+        firstName: 'Carlos',
+        lastName: 'Organizer',
+        email: 'organizer@tickethub.com',
+        passwordHash: hashedPassword,
+      }),
+    );
+
+    const organizer2 = await this.userRepository.save(
+      this.userRepository.create({
+        firstName: 'Maria',
+        lastName: 'Events',
+        email: 'maria.events@tickethub.com',
+        passwordHash: hashedPassword,
+      }),
+    );
+
+    // Create BUYER users
+    const buyer1 = await this.userRepository.save(
+      this.userRepository.create({
+        firstName: 'Juan',
+        lastName: 'Perez',
+        email: 'buyer@tickethub.com',
+        passwordHash: hashedPassword,
+      }),
+    );
+
+    const buyer2 = await this.userRepository.save(
+      this.userRepository.create({
+        firstName: 'Ana',
+        lastName: 'Garcia',
+        email: 'ana.garcia@tickethub.com',
         passwordHash: hashedPassword,
       }),
     );
@@ -201,12 +367,34 @@ export class SeedService {
 
     await this.userRoleRepository.save(
       this.userRoleRepository.create({
-        userId: regularUser.id,
-        roleId: userRole!.id,
+        userId: organizer1.id,
+        roleId: organizerRole!.id,
       }),
     );
 
-    return [adminUser, regularUser];
+    await this.userRoleRepository.save(
+      this.userRoleRepository.create({
+        userId: organizer2.id,
+        roleId: organizerRole!.id,
+      }),
+    );
+
+    await this.userRoleRepository.save(
+      this.userRoleRepository.create({
+        userId: buyer1.id,
+        roleId: buyerRole!.id,
+      }),
+    );
+
+    await this.userRoleRepository.save(
+      this.userRoleRepository.create({
+        userId: buyer2.id,
+        roleId: buyerRole!.id,
+      }),
+    );
+
+    this.logger.log('Created 5 users (1 admin, 2 organizers, 2 buyers)');
+    return [adminUser, organizer1, organizer2, buyer1, buyer2];
   }
 
   private async seedEventCategories(): Promise<EventCategory[]> {
@@ -228,6 +416,7 @@ export class SeedService {
       categories.push(await this.eventCategoryRepository.save(category));
     }
 
+    this.logger.log(`Created ${categories.length} event categories`);
     return categories;
   }
 
@@ -236,27 +425,27 @@ export class SeedService {
     const venuesData = [
       {
         name: 'Movistar Arena',
-        address: 'Av. Beauchef 1204',
-        city: 'Santiago',
+        address: 'Carrera 45 #12-34',
+        city: 'Cali',
         maxCapacity: 15000,
       },
       {
-        name: 'Estadio Nacional',
-        address: 'Av. Grecia 2001',
-        city: 'Santiago',
-        maxCapacity: 48665,
+        name: 'Estadio Deportivo',
+        address: 'Calle 10 #5-20',
+        city: 'Cali',
+        maxCapacity: 48000,
       },
       {
         name: 'Teatro Municipal',
-        address: 'Agustinas 794',
-        city: 'Santiago',
+        address: 'Carrera 5 #6-64',
+        city: 'Cali',
         maxCapacity: 1500,
       },
       {
-        name: 'Lollapalooza Chile',
-        address: "Parque O'Higgins",
-        city: 'Santiago',
-        maxCapacity: 100000,
+        name: 'Centro de Convenciones',
+        address: 'Avenida Colombia #2-72',
+        city: 'Cali',
+        maxCapacity: 5000,
       },
     ];
 
@@ -266,52 +455,70 @@ export class SeedService {
       venues.push(await this.venueRepository.save(venue));
     }
 
+    this.logger.log(`Created ${venues.length} venues`);
     return venues;
   }
 
   private async seedEvents(
     categories: EventCategory[],
     venues: Venue[],
+    users: User[],
   ): Promise<Event[]> {
     this.logger.log('Seeding events...');
+
+    const organizer1 = users.find((u) => u.email === 'organizer@tickethub.com');
+    const organizer2 = users.find(
+      (u) => u.email === 'maria.events@tickethub.com',
+    );
 
     const concertCategory = categories.find((c) => c.name === 'Concierto');
     const sportsCategory = categories.find((c) => c.name === 'Deportes');
     const theaterCategory = categories.find((c) => c.name === 'Teatro');
 
     const movistarArena = venues.find((v) => v.name === 'Movistar Arena');
-    const estadioNacional = venues.find((v) => v.name === 'Estadio Nacional');
-    const teatroMunicipal = venues.find((v) => v.name === 'Teatro Municipal');
+    const estadio = venues.find((v) => v.name === 'Estadio Deportivo');
+    const teatro = venues.find((v) => v.name === 'Teatro Municipal');
 
     const eventsData = [
       {
-        title: 'Coldplay - Music of the Spheres Tour',
-        description:
-          'Coldplay regresa a Chile con su gira mundial Music of the Spheres',
-        date: new Date('2025-11-15T20:00:00Z'),
+        title: 'Concierto de Salsa - Grupo Niche',
+        description: 'El Grupo Niche regresa a Cali con su mejor repertorio',
+        date: new Date('2025-12-15T20:00:00Z'),
         category: concertCategory!,
-        venue: estadioNacional!,
+        venue: movistarArena!,
+        organizer: organizer1!,
+        organizerId: organizer1!.id,
+        status: EventStatus.ACTIVE, // Active event (buyers can see and purchase)
       },
       {
-        title: 'Chile vs Argentina - Eliminatorias',
-        description: 'Partido crucial por las Eliminatorias Sudamericanas',
-        date: new Date('2025-09-10T21:00:00Z'),
+        title: 'America vs Deportivo Cali - Clásico Vallecaucano',
+        description: 'El clásico más importante del Valle del Cauca',
+        date: new Date('2025-11-10T19:00:00Z'),
         category: sportsCategory!,
-        venue: estadioNacional!,
+        venue: estadio!,
+        organizer: organizer2!,
+        organizerId: organizer2!.id,
+        status: EventStatus.ACTIVE, // Active event
       },
       {
-        title: 'Bad Bunny - World Tour',
-        description: 'Bad Bunny presenta su nuevo álbum en Chile',
+        title: 'Festival de Jazz',
+        description: 'Los mejores exponentes del jazz latinoamericano',
         date: new Date('2025-10-20T21:00:00Z'),
         category: concertCategory!,
         venue: movistarArena!,
+        organizer: organizer1!,
+        organizerId: organizer1!.id,
+        status: EventStatus.PRE_SALE, // Pre-sale (buyers can purchase)
       },
       {
-        title: 'El Lago de los Cisnes',
-        description: 'Ballet clásico presentado por el Ballet Nacional',
-        date: new Date('2025-08-05T19:00:00Z'),
+        title: 'Hamlet - Obra de Teatro',
+        description: 'La clásica obra de Shakespeare',
+        date: new Date('2025-09-05T19:00:00Z'),
         category: theaterCategory!,
-        venue: teatroMunicipal!,
+        venue: teatro!,
+        organizer: organizer2!,
+        organizerId: organizer2!.id,
+        status: EventStatus.DRAFT, // Draft (only organizer and admin can see)
       },
     ];
 
@@ -321,6 +528,7 @@ export class SeedService {
       events.push(await this.eventRepository.save(event));
     }
 
+    this.logger.log(`Created ${events.length} events`);
     return events;
   }
 
@@ -329,8 +537,10 @@ export class SeedService {
 
     const ticketTypes: TicketType[] = [];
 
-    for (const event of events) {
-      // Create different ticket types based on event venue capacity
+    // Only create ticket types for events that are not DRAFT
+    const activeEvents = events.filter((e) => e.status !== EventStatus.DRAFT);
+
+    for (const event of activeEvents) {
       const ticketTypesData = [
         {
           name: 'General',
@@ -361,6 +571,7 @@ export class SeedService {
       }
     }
 
+    this.logger.log(`Created ${ticketTypes.length} ticket types`);
     return ticketTypes;
   }
 }

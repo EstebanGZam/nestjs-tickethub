@@ -24,19 +24,20 @@ import { UpdatePermissionDto } from './dtos/update-permission.dto';
 import { ResponsePermissionDto } from './dtos/response-permission.dto';
 import { UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from 'src/modules/auth/guards/jwt-auth.guard';
-import { RolesGuard } from 'src/modules/auth/guards/roles.guard';
-import { Role } from 'src/modules/auth/decorators/role.decorator';
+import { PermissionsGuard } from 'src/modules/auth/guards/permissions.guard';
+import { RequirePermission } from 'src/modules/auth/decorators/permissions.decorator';
+import { PermissionEnum } from 'src/modules/auth/enums/permissions.enum';
 
 @ApiTags('Permissions')
 @Controller('permissions')
 export class PermissionsController {
   constructor(private readonly permissionsService: PermissionsService) {}
 
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Role('ADMINISTRATOR')
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermission(PermissionEnum.MANAGE_PERMISSIONS)
   @Post()
   @HttpCode(HttpStatus.CREATED)
-  @ApiOperation({ summary: 'Create a new permission' })
+  @ApiOperation({ summary: 'Create a new permission (ADMIN only)' })
   @ApiResponse({
     status: 201,
     description: 'Permission created successfully',
@@ -50,10 +51,10 @@ export class PermissionsController {
     return this.permissionsService.create(createPermissionDto);
   }
 
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Role('ADMINISTRATOR')
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermission(PermissionEnum.MANAGE_PERMISSIONS)
   @Get()
-  @ApiOperation({ summary: 'Get all permissions' })
+  @ApiOperation({ summary: 'Get all permissions (ADMIN only)' })
   @ApiResponse({
     status: 200,
     description: 'Permissions retrieved successfully',
@@ -63,10 +64,10 @@ export class PermissionsController {
     return this.permissionsService.findAll();
   }
 
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Role('ADMINISTRATOR')
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermission(PermissionEnum.MANAGE_PERMISSIONS)
   @Get(':id')
-  @ApiOperation({ summary: 'Get permission by ID' })
+  @ApiOperation({ summary: 'Get permission by ID (ADMIN only)' })
   @ApiResponse({
     status: 200,
     description: 'Permission found',
@@ -79,10 +80,10 @@ export class PermissionsController {
     return this.permissionsService.findOne(id);
   }
 
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Role('ADMINISTRATOR')
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermission(PermissionEnum.MANAGE_PERMISSIONS)
   @Patch(':id')
-  @ApiOperation({ summary: 'Update permission by ID' })
+  @ApiOperation({ summary: 'Update permission by ID (ADMIN only)' })
   @ApiResponse({
     status: 200,
     description: 'Permission updated successfully',
@@ -98,11 +99,11 @@ export class PermissionsController {
     return this.permissionsService.update(id, updatePermissionDto);
   }
 
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Role('ADMINISTRATOR')
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermission(PermissionEnum.MANAGE_PERMISSIONS)
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiOperation({ summary: 'Delete permission by ID' })
+  @ApiOperation({ summary: 'Delete permission by ID (ADMIN only)' })
   @ApiResponse({ status: 204, description: 'Permission deleted successfully' })
   @ApiNotFoundResponse({ description: 'Permission not found' })
   async remove(@Param('id', new ParseUUIDPipe()) id: string): Promise<void> {

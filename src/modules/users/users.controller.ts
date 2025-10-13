@@ -24,19 +24,20 @@ import { CreateUserDto } from './dtos/create-user.dto';
 import { UpdateUserDto } from './dtos/update-user.dto';
 import { ResponseUserDto } from './dtos/response-user.dto';
 import { JwtAuthGuard } from 'src/modules/auth/guards/jwt-auth.guard';
-import { RolesGuard } from 'src/modules/auth/guards/roles.guard';
-import { Role } from 'src/modules/auth/decorators/role.decorator';
+import { PermissionsGuard } from 'src/modules/auth/guards/permissions.guard';
+import { RequirePermission } from 'src/modules/auth/decorators/permissions.decorator';
+import { PermissionEnum } from 'src/modules/auth/enums/permissions.enum';
 
 @ApiTags('Users')
 @Controller('users')
 export class UsersController {
   constructor(private readonly usersService: UsersService) {}
 
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Role('ADMINISTRATOR')
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermission(PermissionEnum.CREATE_USER)
   @Post()
   @HttpCode(HttpStatus.CREATED)
-  @ApiOperation({ summary: 'Create a new user' })
+  @ApiOperation({ summary: 'Create a new user (ADMIN only)' })
   @ApiResponse({
     status: 201,
     description: 'User created successfully',
@@ -48,10 +49,10 @@ export class UsersController {
     return this.usersService.create(createUserDto);
   }
 
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Role('ADMINISTRATOR')
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermission(PermissionEnum.VIEW_USERS)
   @Get()
-  @ApiOperation({ summary: 'Get all users' })
+  @ApiOperation({ summary: 'Get all users (ADMIN only)' })
   @ApiResponse({
     status: 200,
     description: 'Users retrieved successfully',
@@ -90,10 +91,10 @@ export class UsersController {
     return this.usersService.findByEmail(email);
   }
 
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Role('ADMINISTRATOR')
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermission(PermissionEnum.UPDATE_USER)
   @Patch(':id')
-  @ApiOperation({ summary: 'Update user' })
+  @ApiOperation({ summary: 'Update user (ADMIN only)' })
   @ApiResponse({
     status: 200,
     description: 'User updated successfully',
@@ -109,11 +110,11 @@ export class UsersController {
     return this.usersService.update(id, updateUserDto);
   }
 
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Role('ADMINISTRATOR')
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermission(PermissionEnum.DELETE_USER)
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiOperation({ summary: 'Delete user' })
+  @ApiOperation({ summary: 'Delete user (ADMIN only)' })
   @ApiResponse({ status: 204, description: 'User deleted successfully' })
   @ApiNotFoundResponse({ description: 'User not found' })
   @ApiBadRequestResponse({ description: 'Invalid UUID format' })
