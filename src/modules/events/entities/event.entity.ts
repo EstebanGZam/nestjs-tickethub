@@ -11,6 +11,7 @@ import {
 import { TicketType } from './ticket-type.entity';
 import { EventCategory } from './event-category.event';
 import { Venue } from './venue.entity';
+import { Purchase } from 'src/modules/purchases/entities/purchase.entity';
 
 @Entity('events')
 export class Event {
@@ -44,4 +45,7 @@ export class Event {
 
   @UpdateDateColumn()
   updatedAt: Date;
+
+  @OneToMany(() => Purchase, (purchase) => purchase.event)
+  purchases: Purchase[];
 }

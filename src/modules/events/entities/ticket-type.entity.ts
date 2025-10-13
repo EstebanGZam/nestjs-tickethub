@@ -6,8 +6,10 @@ import {
   UpdateDateColumn,
   ManyToOne,
   JoinColumn,
+  OneToMany,
 } from 'typeorm';
 import { Event } from './event.entity';
+import { Ticket } from '../../tickets/entities/ticket.entity';
 
 @Entity('ticket_types')
 export class TicketType {
@@ -35,4 +37,7 @@ export class TicketType {
 
   @UpdateDateColumn()
   updatedAt: Date;
+
+  @OneToMany(() => Ticket, (ticket) => ticket.ticketType)
+  tickets: Ticket[];
 }
