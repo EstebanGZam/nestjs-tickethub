@@ -100,7 +100,7 @@ export class PurchasesService {
   }
 
   /**
-   * Generates a random 8-character uppercase hex string for a ticket.
+   * Generates a random 8-character uppercase hex string for a ticket
    */
   private generateTicketCode(): string {
     return crypto.randomBytes(4).toString('hex').toUpperCase();
