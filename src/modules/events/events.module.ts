@@ -7,11 +7,9 @@ import { Event } from './entities/event.entity';
 import { TicketType } from './entities/ticket-type.entity';
 
 @Module({
-  imports: [
-    TypeOrmModule.forFeature([Event, TicketType]), // 👈 Registra las entidades
-  ],
+  imports: [TypeOrmModule.forFeature([Event, TicketType])],
   controllers: [EventsController],
   providers: [EventsService],
   exports: [EventsService],
 })
-export class EventsModule { }
+export class EventsModule {}

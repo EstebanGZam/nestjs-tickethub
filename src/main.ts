@@ -51,4 +51,4 @@ async function bootstrap() {
     `Server running on http://localhost:${port}/${globalPrefix} | Swagger: http://localhost:${port}${swaggerPath}`,
   );
 }
-bootstrap();
+void bootstrap();
