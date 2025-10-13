@@ -7,8 +7,9 @@ import {
 } from '@nestjs/swagger';
 import { TicketsService } from './tickets.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import { RolesGuard } from '../auth/guards/roles.guard';
-import { Role } from '../auth/decorators/role.decorator';
+import { PermissionsGuard } from '../auth/guards/permissions.guard';
+import { RequirePermission } from '../auth/decorators/permissions.decorator';
+import { PermissionEnum } from '../auth/enums/permissions.enum';
 
 @ApiTags('Tickets')
 @ApiBearerAuth()
@@ -17,9 +18,11 @@ export class TicketsController {
   constructor(private readonly ticketsService: TicketsService) {}
 
   @Post('validate/:ticketCode')
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Role('Organizador')
-  @ApiOperation({ summary: 'Validate a ticket by its code' })
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermission(PermissionEnum.MANAGE_TICKET_TYPES)
+  @ApiOperation({
+    summary: 'Validate a ticket by its code (ORGANIZER/ADMIN only)',
+  })
   @ApiResponse({ status: 200, description: 'Ticket validated successfully.' })
   @ApiResponse({
     status: 400,
