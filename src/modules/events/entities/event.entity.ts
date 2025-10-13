@@ -1,33 +1,47 @@
-import { Entity, PrimaryGeneratedColumn, Column, CreateDateColumn, UpdateDateColumn, OneToMany } from 'typeorm';
+import {
+  Entity,
+  PrimaryGeneratedColumn,
+  Column,
+  CreateDateColumn,
+  UpdateDateColumn,
+  OneToMany,
+  ManyToOne,
+  JoinColumn,
+} from 'typeorm';
 import { TicketType } from './ticket-type.entity';
+import { EventCategory } from './event-category.event';
+import { Venue } from './venue.entity';
 
 @Entity('events')
 export class Event {
-    @PrimaryGeneratedColumn('uuid')
-    id: string;
+  @PrimaryGeneratedColumn('uuid')
+  id: string;
 
-    @Column({ type: 'varchar', length: 120 })
-    title: string;
+  @Column({ type: 'varchar', length: 120 })
+  title: string;
 
-    @Column({ type: 'text', nullable: true })
-    description?: string;
+  @Column({ type: 'text', nullable: true })
+  description?: string;
 
-    @Column({ type: 'timestamp with time zone' })
-    date: Date;
+  @Column({ type: 'timestamp with time zone' })
+  date: Date;
 
-    @Column({ type: 'varchar', length: 160 })
-    location: string;
+  @ManyToOne(() => EventCategory, (category) => category.events, {
+    nullable: false,
+  })
+  @JoinColumn({ name: 'category_id' })
+  category: EventCategory;
 
-    @Column({ default: true })
-    isPublic: boolean;
+  @ManyToOne(() => Venue, (venue) => venue.events, { nullable: false })
+  @JoinColumn({ name: 'venue_id' })
+  venue: Venue;
 
-    // Relación: Un Evento tiene muchos Tipos de Boletos
-    @OneToMany(() => TicketType, (ticketType) => ticketType.event, { cascade: true, eager: true })
-    ticketTypes: TicketType[];
+  @OneToMany(() => TicketType, (ticketType) => ticketType.event)
+  ticketTypes: TicketType[];
 
-    @CreateDateColumn()
-    createdAt: Date;
+  @CreateDateColumn()
+  createdAt: Date;
 
-    @UpdateDateColumn()
-    updatedAt: Date;
+  @UpdateDateColumn()
+  updatedAt: Date;
 }
