@@ -54,12 +54,12 @@ export class Event {
   organizerId: string;
 
   @OneToMany(() => TicketType, (ticketType) => ticketType.event, {
-    cascade: true,
+    cascade: ['remove'],
   })
   ticketTypes: TicketType[];
 
   @OneToMany(() => Purchase, (purchase) => purchase.event, {
-    cascade: true,
+    cascade: ['remove'],
   })
   purchases: Purchase[];
 

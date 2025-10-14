@@ -17,6 +17,7 @@ import {
   ApiBadRequestResponse,
   ApiNotFoundResponse,
   ApiConflictResponse,
+  ApiBody,
 } from '@nestjs/swagger';
 import { RolesService } from './roles.service';
 import { CreateRoleDto } from './dtos/create-role.dto';
@@ -28,11 +29,20 @@ import { PermissionsGuard } from 'src/modules/auth/guards/permissions.guard';
 import { RequirePermission } from 'src/modules/auth/decorators/permissions.decorator';
 import { PermissionEnum } from 'src/modules/auth/enums/permissions.enum';
 
+/**
+ * Controller for managing roles and their permissions.
+ * All endpoints require ADMIN privileges.
+ */
 @ApiTags('Roles')
 @Controller('roles')
 export class RolesController {
   constructor(private readonly rolesService: RolesService) {}
 
+  /**
+   * Creates a new role with the specified permissions.
+   * @param createRoleDto DTO containing role name, description, and permission IDs.
+   * @returns The created role as a response DTO.
+   */
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermission(PermissionEnum.MANAGE_ROLES)
   @Post()
@@ -45,10 +55,28 @@ export class RolesController {
   })
   @ApiBadRequestResponse({ description: 'Invalid input data' })
   @ApiConflictResponse({ description: 'Role name already in use' })
+  @ApiBody({
+    type: CreateRoleDto,
+    description: 'Role creation payload',
+    examples: {
+      basic: {
+        summary: 'Basic example',
+        value: {
+          name: 'admin',
+          description: 'Administrator role with full permissions',
+          permissionIds: ['c1b2a3d4-5678-4e9f-8a2b-1234567890cd'],
+        },
+      },
+    },
+  })
   async create(@Body() createRoleDto: CreateRoleDto): Promise<ResponseRoleDto> {
     return this.rolesService.create(createRoleDto);
   }
 
+  /**
+   * Retrieves all roles in the system.
+   * @returns Array of response DTOs for all roles.
+   */
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermission(PermissionEnum.MANAGE_ROLES)
   @Get()
@@ -62,6 +90,11 @@ export class RolesController {
     return this.rolesService.findAll();
   }
 
+  /**
+   * Retrieves a role by its ID.
+   * @param id UUID of the role to retrieve.
+   * @returns The role as a response DTO.
+   */
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermission(PermissionEnum.MANAGE_ROLES)
   @Get(':id')
@@ -79,6 +112,12 @@ export class RolesController {
     return this.rolesService.findOne(id);
   }
 
+  /**
+   * Updates an existing role's name, description, or permissions.
+   * @param id UUID of the role to update.
+   * @param updateRoleDto DTO with updated name, description, or permission IDs.
+   * @returns The updated role as a response DTO.
+   */
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermission(PermissionEnum.MANAGE_ROLES)
   @Patch(':id')
@@ -91,6 +130,20 @@ export class RolesController {
   @ApiNotFoundResponse({ description: 'Role not found' })
   @ApiBadRequestResponse({ description: 'Invalid input data' })
   @ApiConflictResponse({ description: 'Role name already in use' })
+  @ApiBody({
+    type: UpdateRoleDto,
+    description: 'Role update payload',
+    examples: {
+      update: {
+        summary: 'Update example',
+        value: {
+          name: 'manager',
+          description: 'Manager role with limited permissions',
+          permissionIds: ['c1b2a3d4-5678-4e9f-8a2b-1234567890cd'],
+        },
+      },
+    },
+  })
   async update(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() updateRoleDto: UpdateRoleDto,
@@ -98,6 +151,10 @@ export class RolesController {
     return this.rolesService.update(id, updateRoleDto);
   }
 
+  /**
+   * Deletes a role by its ID.
+   * @param id UUID of the role to delete.
+   */
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermission(PermissionEnum.MANAGE_ROLES)
   @Delete(':id')

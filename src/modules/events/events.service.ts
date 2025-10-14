@@ -203,7 +203,13 @@ export class EventsService {
   async remove(id: string, user: AuthUser): Promise<void> {
     const event = await this.eventRepository.findOne({
       where: { id },
-      relations: ['purchases', 'organizer'],
+      relations: [
+        'purchases',
+        'purchases.tickets',
+        'ticketTypes',
+        'ticketTypes.tickets',
+        'organizer',
+      ],
     });
 
     if (!event) {
@@ -227,6 +233,9 @@ export class EventsService {
       );
     }
 
+    // ADMIN can delete events with purchases
+    // We need to use cascade deletion through the entity
+    // The cascade: true in the Event entity should handle related deletions
     await this.eventRepository.remove(event);
   }
 
@@ -246,6 +255,20 @@ export class EventsService {
 
     // Check ownership or admin
     this.validateEventOwnership(event, user);
+
+    // Only ADMIN can approve events (set status to ACTIVE)
+    const isAdmin = user.permissions.includes(
+      PermissionEnum.VIEW_PENDING_EVENTS,
+    );
+    if (
+      updateStatusDto.status === EventStatus.ACTIVE &&
+      event.status !== EventStatus.ACTIVE &&
+      !isAdmin
+    ) {
+      throw new ForbiddenException(
+        'Only administrators can approve and activate events',
+      );
+    }
 
     // Validate status transition
     this.validateStatusTransition(event, updateStatusDto.status);
