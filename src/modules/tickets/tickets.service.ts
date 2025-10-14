@@ -6,6 +6,8 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Ticket } from './entities/ticket.entity';
+import { TicketMapper } from './mappers/ticket.mapper';
+import { ResponseTicketDto } from './dto/response-ticket.dto';
 
 @Injectable()
 export class TicketsService {
@@ -19,7 +21,7 @@ export class TicketsService {
    * @param ticketCode - The unique code of the ticket to validate.
    * @returns The updated ticket.
    */
-  async validateTicketByCode(ticketCode: string): Promise<Ticket> {
+  async validateTicketByCode(ticketCode: string): Promise<ResponseTicketDto> {
     const ticket = await this.ticketRepo.findOneBy({ ticketCode });
 
     if (!ticket) {
@@ -31,6 +33,7 @@ export class TicketsService {
     }
 
     ticket.isValidated = true;
-    return this.ticketRepo.save(ticket);
+    const savedTicket = await this.ticketRepo.save(ticket);
+    return TicketMapper.toResponseDto(savedTicket);
   }
 }
