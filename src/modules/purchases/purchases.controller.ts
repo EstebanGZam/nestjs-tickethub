@@ -52,7 +52,9 @@ export class PurchasesController {
   @Get()
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermission(PermissionEnum.VIEW_PURCHASES)
-  @ApiOperation({ summary: 'Get purchase history for the logged-in user (BUYER only)' })
+  @ApiOperation({
+    summary: 'Get purchase history for the logged-in user (BUYER only)',
+  })
   @ApiResponse({
     status: 200,
     description: 'Purchase history retrieved successfully.',

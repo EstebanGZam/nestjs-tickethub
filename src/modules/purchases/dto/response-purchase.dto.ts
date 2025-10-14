@@ -1,6 +1,6 @@
 import { Exclude, Expose, Type } from 'class-transformer';
 import { ResponseTicketDto } from '../../tickets/dto/response-ticket.dto';
-import { ResponseEventDto } from 'src/modules/events/dto/response-event.dto';   
+import { ResponseEventDto } from 'src/modules/events/dto/response-event.dto';
 
 @Exclude()
 export class ResponsePurchaseDto {

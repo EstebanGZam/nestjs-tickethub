@@ -18,6 +18,7 @@ import {
   ApiBadRequestResponse,
   ApiNotFoundResponse,
   ApiConflictResponse,
+  ApiBody,
 } from '@nestjs/swagger';
 import { UsersService } from './users.service';
 import { CreateUserDto } from './dtos/create-user.dto';
@@ -33,6 +34,10 @@ import { PermissionEnum } from 'src/modules/auth/enums/permissions.enum';
 export class UsersController {
   constructor(private readonly usersService: UsersService) {}
 
+  /**
+   * Creates a new user and assigns roles.
+   * Only accessible by administrators.
+   */
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermission(PermissionEnum.CREATE_USER)
   @Post()
@@ -45,10 +50,30 @@ export class UsersController {
   })
   @ApiBadRequestResponse({ description: 'Invalid input data' })
   @ApiConflictResponse({ description: 'Email already in use' })
+  @ApiBody({
+    type: CreateUserDto,
+    description: 'User creation payload',
+    examples: {
+      basic: {
+        summary: 'Basic example',
+        value: {
+          email: 'newuser@tickethub.com',
+          password: 'Password123!',
+          firstName: 'Juan',
+          lastName: 'Pérez',
+          roleIds: ['role-uuid-1', 'role-uuid-2'],
+        },
+      },
+    },
+  })
   async create(@Body() createUserDto: CreateUserDto): Promise<ResponseUserDto> {
     return this.usersService.create(createUserDto);
   }
 
+  /**
+   * Retrieves all registered users.
+   * Only accessible by administrators.
+   */
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermission(PermissionEnum.VIEW_USERS)
   @Get()
@@ -62,6 +87,9 @@ export class UsersController {
     return this.usersService.findAll();
   }
 
+  /**
+   * Retrieves a user by their ID.
+   */
   @UseGuards(JwtAuthGuard)
   @Get(':id')
   @ApiOperation({ summary: 'Get user by ID' })
@@ -78,6 +106,9 @@ export class UsersController {
     return this.usersService.findOne(id);
   }
 
+  /**
+   * Retrieves a user by their email.
+   */
   @UseGuards(JwtAuthGuard)
   @Get('email/:email')
   @ApiOperation({ summary: 'Get user by email' })
@@ -91,6 +122,10 @@ export class UsersController {
     return this.usersService.findByEmail(email);
   }
 
+  /**
+   * Updates user data.
+   * Only accessible by administrators.
+   */
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermission(PermissionEnum.UPDATE_USER)
   @Patch(':id')
@@ -103,6 +138,22 @@ export class UsersController {
   @ApiNotFoundResponse({ description: 'User not found' })
   @ApiBadRequestResponse({ description: 'Invalid input data' })
   @ApiConflictResponse({ description: 'Email already in use' })
+  @ApiBody({
+    type: UpdateUserDto,
+    description: 'User update payload',
+    examples: {
+      update: {
+        summary: 'Update example',
+        value: {
+          email: 'updated@tickethub.com',
+          firstName: 'NuevoNombre',
+          lastName: 'NuevoApellido',
+          password: 'NewPassword123!',
+          roleIds: ['role-uuid-1'],
+        },
+      },
+    },
+  })
   async update(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() updateUserDto: UpdateUserDto,
@@ -110,6 +161,10 @@ export class UsersController {
     return this.usersService.update(id, updateUserDto);
   }
 
+  /**
+   * Deletes a user by their ID.
+   * Only accessible by administrators.
+   */
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermission(PermissionEnum.DELETE_USER)
   @Delete(':id')
