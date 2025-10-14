@@ -114,6 +114,25 @@ export class PurchasesService {
   }
 
   /**
+   * Finds all purchases made by a specific user.
+   * @param userId - The ID of the user whose purchases are to be retrieved.
+   * @returns A list of the user's purchases with their tickets.
+   */
+  async findUserPurchases(userId: string): Promise<ResponsePurchaseDto[]> {
+    const purchases = await this.purchaseRepo.find({
+      where: { user: { id: userId } },
+      relations: ['event', 'tickets', 'tickets.ticketType'],
+      order: { purchaseDate: 'DESC' },
+    });
+
+    if (!purchases) {
+      return [];
+    }
+
+    return purchases.map((purchase) => PurchaseMapper.toResponseDto(purchase));
+  }
+
+  /**
    * Generates a random 8-character uppercase hex string for a ticket
    */
   private generateTicketCode(): string {
