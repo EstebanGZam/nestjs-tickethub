@@ -28,6 +28,15 @@ export class User {
   @Column({ name: 'refresh_token_hash', type: 'varchar', nullable: true })
   refreshTokenHash?: string | null;
 
+  @Column({ name: 'two_factor_enabled', default: false })
+  twoFactorEnabled: boolean;
+
+  @Column({ name: 'two_factor_secret', type: 'varchar', nullable: true })
+  twoFactorSecret?: string | null;
+
+  @Column({ name: 'two_factor_backup_codes', type: 'text', nullable: true })
+  twoFactorBackupCodes?: string | null;
+
   @CreateDateColumn({
     name: 'created_at',
     type: 'timestamp',

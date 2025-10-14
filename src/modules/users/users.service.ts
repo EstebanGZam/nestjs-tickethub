@@ -121,6 +121,26 @@ export class UsersService {
     });
   }
 
+  async updateTwoFactorSecret(userId: string, secret: string): Promise<void> {
+    await this.userRepo.update(userId, { twoFactorSecret: secret });
+  }
+
+  async updateBackupCodes(userId: string, backupCodes: string): Promise<void> {
+    await this.userRepo.update(userId, { twoFactorBackupCodes: backupCodes });
+  }
+
+  async enableTwoFactor(userId: string): Promise<void> {
+    await this.userRepo.update(userId, { twoFactorEnabled: true });
+  }
+
+  async disableTwoFactor(userId: string): Promise<void> {
+    await this.userRepo.update(userId, {
+      twoFactorEnabled: false,
+      twoFactorSecret: null,
+      twoFactorBackupCodes: null,
+    });
+  }
+
   async remove(id: string): Promise<void> {
     const user = await this.findEntityById(id);
     await this.userRoleRepo.delete({ userId: id });
@@ -150,6 +170,40 @@ export class UsersService {
         'userRoles.role.rolePermissions.permission',
       ],
     });
+  }
+
+  async findUserEntityById(id: string): Promise<User> {
+    return this.findEntityById(id);
+  }
+
+  async findUserFor2FA(
+    id: string,
+  ): Promise<
+    Pick<
+      User,
+      | 'id'
+      | 'email'
+      | 'twoFactorEnabled'
+      | 'twoFactorSecret'
+      | 'twoFactorBackupCodes'
+    >
+  > {
+    const user = await this.userRepo.findOne({
+      where: { id },
+      select: [
+        'id',
+        'email',
+        'twoFactorEnabled',
+        'twoFactorSecret',
+        'twoFactorBackupCodes',
+      ],
+    });
+
+    if (!user) {
+      throw new NotFoundException(`User with ID ${id} not found`);
+    }
+
+    return user;
   }
 
   private async findEntityById(id: string): Promise<User> {
