@@ -11,12 +11,15 @@ import {
   ApiOperation,
   ApiResponse,
   ApiBearerAuth,
+  ApiBadRequestResponse,
+  ApiNotFoundResponse,
 } from '@nestjs/swagger';
 import { TicketsService } from './tickets.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../auth/guards/permissions.guard';
 import { RequirePermission } from '../auth/decorators/permissions.decorator';
 import { PermissionEnum } from '../auth/enums/permissions.enum';
+import { ResponseTicketDto } from './dto/response-ticket.dto';
 
 @ApiTags('Tickets')
 @ApiBearerAuth()
@@ -31,12 +34,13 @@ export class TicketsController {
   @ApiOperation({
     summary: 'Validate a ticket by its code (ORGANIZER/ADMIN only)',
   })
-  @ApiResponse({ status: 200, description: 'Ticket validated successfully.' })
-  @ApiResponse({
-    status: 400,
-    description: 'Bad Request - Ticket already used.',
+  @ApiResponse({ 
+    status: 200, 
+    description: 'Ticket validated successfully.',
+    type: ResponseTicketDto
   })
-  @ApiResponse({ status: 404, description: 'Not Found - Ticket not found.' })
+  @ApiBadRequestResponse({ description: 'Bad Request - Ticket already used.' })
+  @ApiNotFoundResponse({ description: 'Not Found - Ticket not found.' })
   validate(@Param('ticketCode') ticketCode: string) {
     return this.ticketsService.validateTicketByCode(ticketCode);
   }

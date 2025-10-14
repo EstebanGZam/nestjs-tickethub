@@ -4,6 +4,9 @@ import {
   ApiOperation,
   ApiResponse,
   ApiBearerAuth,
+  ApiBadRequestResponse,
+  ApiUnauthorizedResponse,
+  ApiNotFoundResponse,
 } from '@nestjs/swagger';
 import { Request } from 'express';
 import { PurchasesService } from './purchases.service';
@@ -13,6 +16,7 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../auth/guards/permissions.guard';
 import { RequirePermission } from '../auth/decorators/permissions.decorator';
 import { PermissionEnum } from '../auth/enums/permissions.enum';
+import { ResponsePurchaseDto } from './dto/response-purchase.dto';
 
 interface RequestWithUser extends Request {
   user: User;
@@ -31,16 +35,11 @@ export class PurchasesController {
   @ApiResponse({
     status: 201,
     description: 'The purchase was created successfully.',
+    type: ResponsePurchaseDto,
   })
-  @ApiResponse({
-    status: 400,
-    description: 'Bad Request - Invalid data or not enough stock.',
-  })
-  @ApiResponse({ status: 401, description: 'Unauthorized.' })
-  @ApiResponse({
-    status: 404,
-    description: 'Not Found - Event or TicketType not found.',
-  })
+  @ApiBadRequestResponse({ description: 'Bad Request - Invalid data or not enough stock.' })
+  @ApiUnauthorizedResponse({ description: 'Unauthorized.' })
+  @ApiNotFoundResponse({ description: 'Not Found - Event or TicketType not found.' })
   create(
     @Body() createPurchaseDto: CreatePurchaseDto,
     @Req() req: RequestWithUser,
@@ -58,8 +57,9 @@ export class PurchasesController {
   @ApiResponse({
     status: 200,
     description: 'Purchase history retrieved successfully.',
+    type: [ResponsePurchaseDto],
   })
-  @ApiResponse({ status: 401, description: 'Unauthorized.' })
+  @ApiUnauthorizedResponse({ description: 'Unauthorized.' })
   findMyPurchases(@Req() req: RequestWithUser) {
     const userId = req.user.id;
     return this.purchasesService.findUserPurchases(userId);
