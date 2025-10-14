@@ -173,8 +173,8 @@ export class EventsController {
     summary: 'Update event status',
     description:
       'Changes the status of an event. ' +
-      'ORGANIZER can change status of their own events (except APPROVE). ' +
-      'ADMIN can approve/reject events and change any status. ' +
+      'ORGANIZER can change status of their own events (except setting to ACTIVE - only ADMIN can approve). ' +
+      'ADMIN can approve events (set to ACTIVE) and change any status. ' +
       'Validates that ACTIVE/PRE_SALE events have at least one ticket type. ' +
       'Cannot change status of FINISHED or CANCELLED events. ' +
       'Cannot revert to DRAFT status once published.',
