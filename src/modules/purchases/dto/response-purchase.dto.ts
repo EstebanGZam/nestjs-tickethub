@@ -20,7 +20,7 @@ export class ResponsePurchaseDto {
   @ApiProperty()
   @Expose()
   purchaseDate: Date;
-  
+
   @ApiProperty({ type: () => ResponseEventDto })
   @Expose()
   @Type(() => ResponseEventDto)
@@ -29,5 +29,5 @@ export class ResponsePurchaseDto {
   @ApiProperty({ type: [ResponseTicketDto] })
   @Expose()
   @Type(() => ResponseTicketDto)
-  tickets: ResponseTicketDto[]; 
+  tickets: ResponseTicketDto[];
 }

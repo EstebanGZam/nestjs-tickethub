@@ -34,10 +34,10 @@ export class TicketsController {
   @ApiOperation({
     summary: 'Validate a ticket by its code (ORGANIZER/ADMIN only)',
   })
-  @ApiResponse({ 
-    status: 200, 
+  @ApiResponse({
+    status: 200,
     description: 'Ticket validated successfully.',
-    type: ResponseTicketDto
+    type: ResponseTicketDto,
   })
   @ApiBadRequestResponse({ description: 'Bad Request - Ticket already used.' })
   @ApiNotFoundResponse({ description: 'Not Found - Ticket not found.' })

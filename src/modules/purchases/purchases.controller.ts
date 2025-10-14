@@ -37,9 +37,13 @@ export class PurchasesController {
     description: 'The purchase was created successfully.',
     type: ResponsePurchaseDto,
   })
-  @ApiBadRequestResponse({ description: 'Bad Request - Invalid data or not enough stock.' })
+  @ApiBadRequestResponse({
+    description: 'Bad Request - Invalid data or not enough stock.',
+  })
   @ApiUnauthorizedResponse({ description: 'Unauthorized.' })
-  @ApiNotFoundResponse({ description: 'Not Found - Event or TicketType not found.' })
+  @ApiNotFoundResponse({
+    description: 'Not Found - Event or TicketType not found.',
+  })
   create(
     @Body() createPurchaseDto: CreatePurchaseDto,
     @Req() req: RequestWithUser,
@@ -48,6 +52,7 @@ export class PurchasesController {
     return this.purchasesService.create(createPurchaseDto, user);
   }
 
+  // ... (el resto del código no tenía errores y sigue igual)
   @Get()
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermission(PermissionEnum.VIEW_PURCHASES)
