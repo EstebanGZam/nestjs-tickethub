@@ -6,13 +6,14 @@
  * This script runs the database seeder independently from the main application.
  *
  * Usage:
- *   npm run seed        - Run the seeder
+ * npm run seed        - Run the seeder
  */
 
 import { NestFactory } from '@nestjs/core';
 import { Logger } from '@nestjs/common';
 import { AppModule } from '../app.module';
 import { SeedService } from '../modules/seed/seed.service';
+import { DataSource } from 'typeorm';
 
 async function bootstrap() {
   const logger = new Logger('SeedScript');
@@ -24,6 +25,12 @@ async function bootstrap() {
     const app = await NestFactory.createApplicationContext(AppModule, {
       logger: ['error', 'warn', 'log'],
     });
+
+    // Synchronize the database schema before seeding
+    const dataSource = app.get(DataSource);
+    logger.log('Synchronizing database schema (dropping existing tables)...');
+    await dataSource.synchronize(true);
+    logger.log('Database schema is ready.');
 
     // Get SeedService instance
     const seedService = app.get(SeedService);

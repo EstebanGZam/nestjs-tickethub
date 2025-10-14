@@ -44,7 +44,7 @@ export class SeedService {
     this.logger.log('Starting database seeding...');
 
     // Clear existing data (optional - comment out if you want to keep existing data)
-    await this.clearDatabase();
+    // await this.clearDatabase();
 
     // Seed in order (respecting foreign key dependencies)
     const permissions = await this.seedPermissions();
