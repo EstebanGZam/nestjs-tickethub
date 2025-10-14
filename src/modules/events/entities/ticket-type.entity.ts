@@ -41,6 +41,8 @@ export class TicketType {
   @UpdateDateColumn()
   updatedAt: Date;
 
-  @OneToMany(() => Ticket, (ticket) => ticket.ticketType)
+  @OneToMany(() => Ticket, (ticket) => ticket.ticketType, {
+    cascade: ['remove'],
+  })
   tickets: Ticket[];
 }

@@ -54,6 +54,7 @@ export class Ticket {
    */
   @ManyToOne(() => Purchase, (purchase) => purchase.tickets, {
     nullable: false,
+    onDelete: 'CASCADE',
   })
   @JoinColumn({ name: 'purchase_id' })
   purchase: Purchase;
@@ -63,6 +64,7 @@ export class Ticket {
    */
   @ManyToOne(() => TicketType, (ticketType) => ticketType.tickets, {
     nullable: false,
+    onDelete: 'CASCADE',
   })
   @JoinColumn({ name: 'ticket_type_id' })
   ticketType: TicketType;
