@@ -1,4 +1,4 @@
-import { Controller, Post, Body, Req, UseGuards } from '@nestjs/common';
+import { Controller, Post, Body, Req, UseGuards, Get } from '@nestjs/common';
 import {
   ApiTags,
   ApiOperation,
@@ -47,5 +47,21 @@ export class PurchasesController {
   ) {
     const user = req.user;
     return this.purchasesService.create(createPurchaseDto, user);
+  }
+
+  @Get()
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermission(PermissionEnum.VIEW_PURCHASES)
+  @ApiOperation({
+    summary: 'Get purchase history for the logged-in user (BUYER only)',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Purchase history retrieved successfully.',
+  })
+  @ApiResponse({ status: 401, description: 'Unauthorized.' })
+  findMyPurchases(@Req() req: RequestWithUser) {
+    const userId = req.user.id;
+    return this.purchasesService.findUserPurchases(userId);
   }
 }

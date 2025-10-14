@@ -14,6 +14,8 @@ import { Event } from '../events/entities/event.entity';
 import { TicketType } from '../events/entities/ticket-type.entity';
 import { User } from '../users/entities/user.entity';
 import { EventStatus } from '../events/enums/event-status.enum';
+import { PurchaseMapper } from './mappers/purchase.mapper';
+import { ResponsePurchaseDto } from './dto/response-purchase.dto';
 
 @Injectable()
 export class PurchasesService {
@@ -36,7 +38,7 @@ export class PurchasesService {
   async create(
     createPurchaseDto: CreatePurchaseDto,
     user: User,
-  ): Promise<Purchase> {
+  ): Promise<ResponsePurchaseDto> {
     const { eventId, ticketTypeId, quantity } = createPurchaseDto;
     const queryRunner = this.dataSource.createQueryRunner();
     await queryRunner.connect();
@@ -102,13 +104,32 @@ export class PurchasesService {
 
       await queryRunner.commitTransaction();
       savedPurchase.tickets = ticketsToCreate;
-      return savedPurchase;
+      return PurchaseMapper.toResponseDto(savedPurchase);
     } catch (error) {
       await queryRunner.rollbackTransaction();
       throw error;
     } finally {
       await queryRunner.release();
     }
+  }
+
+  /**
+   * Finds all purchases made by a specific user.
+   * @param userId - The ID of the user whose purchases are to be retrieved.
+   * @returns A list of the user's purchases with their tickets.
+   */
+  async findUserPurchases(userId: string): Promise<ResponsePurchaseDto[]> {
+    const purchases = await this.purchaseRepo.find({
+      where: { user: { id: userId } },
+      relations: ['event', 'tickets', 'tickets.ticketType'],
+      order: { purchaseDate: 'DESC' },
+    });
+
+    if (!purchases) {
+      return [];
+    }
+
+    return purchases.map((purchase) => PurchaseMapper.toResponseDto(purchase));
   }
 
   /**
