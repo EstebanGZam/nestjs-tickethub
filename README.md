@@ -2,9 +2,7 @@
 
 [![Review Assignment Due Date](https://classroom.github.com/assets/deadline-readme-button-22041afd0340ce965d47ae6ef1cefeee28c7c493a6346c4f15d667ab976d596c.svg)](https://classroom.github.com/a/JN7GBKlS)
 
-Este proyecto implementa la API REST de gestión de eventos, boletos y compras, desarrollada en **NestJS**, conectada a **MongoDB**, y documentada con **Swagger**.
-
-Está basado en la misma lógica que la versión Node anterior, pero con la estructura modular y robusta de Nest.
+Este proyecto implementa una API REST completa para la gestión de eventos, boletos y compras, desarrollada con **NestJS**, **TypeORM** y **PostgreSQL**. La API incluye autenticación JWT, autorización basada en roles y permisos (RBAC), autenticación de dos factores (2FA), y está completamente documentada con **Swagger**.
 
 ## 👥 Integrantes
 
@@ -15,7 +13,39 @@ Está basado en la misma lógica que la versión Node anterior, pero con la estr
 
 ---
 
-## 📋 Requisitos Previos
+## 📋 Tabla de Contenidos
+
+1. [Descripción General](#-descripción-general)
+2. [Requisitos Previos](#-requisitos-previos)
+3. [Instalación](#-instalación)
+4. [Configuración](#️-configuración)
+5. [Ejecución](#-ejecución)
+6. [Arquitectura](#-arquitectura)
+7. [Persistencia de Datos](#-persistencia-de-datos)
+8.  [Pruebas](#-pruebas)
+9.  [API y Documentación](#-api-y-documentación)
+10. [Scripts Útiles](#️-scripts-útiles)
+
+---
+
+## 📖 Descripción General
+
+TicketHub es una plataforma completa para la gestión de eventos y venta de boletos que incluye:
+
+- **Sistema de autenticación robusto** con JWT y 2FA (TOTP)
+- **Autorización basada en roles y permisos** (RBAC) con múltiples niveles de acceso
+- **Gestión completa de eventos** con estados (borrador, activo, cancelado, finalizado)
+- **Sistema de boletos** con códigos únicos y validación
+- **Gestión de compras** con control de inventario
+- **Administración de venues y categorías**
+- **API RESTful** completamente documentada con Swagger
+- **Persistencia en PostgreSQL** con TypeORM
+- **Validación exhaustiva** de datos con class-validator
+- **Pruebas E2E** completas que cubren todos los flujos
+
+---
+
+## 📦 Requisitos Previos
 
 Antes de comenzar, asegúrate de tener instalados:
 
@@ -35,289 +65,531 @@ docker compose version
 
 ---
 
-## 🚀 Instalación del Proyecto
+## 🚀 Instalación
 
-Clona el repositorio y entra en la carpeta del proyecto:
+1. Clona el repositorio:
 
 ```bash
 git clone <REPO_URL> nestjs-nexus
 cd nestjs-nexus
+```
+
+2. Instala las dependencias:
+
+```bash
 npm install
+```
+
+3. Levanta la base de datos con Docker:
+
+```bash
+docker compose up -d
+```
+
+4. Verifica que PostgreSQL esté corriendo:
+
+```bash
+docker compose ps
+docker logs tickethub_postgres
 ```
 
 ---
 
-## ⚙️ Variables de Entorno
+## ⚙️ Configuración
 
-Crea un archivo `.env` en la raíz del proyecto con el siguiente contenido:
+### Variables de Entorno
+
+Crea un archivo `.env` en la raíz del proyecto basándote en `.env.example`:
 
 ```env
-# App
-NODE_ENV=development
+# Server
 PORT=3000
+NODE_ENV=development
 
-# MongoDB
-MONGO_URI=mongodb://localhost:27017/tickets_nest
+# Database - PostgreSQL
+DB_HOST=localhost
+DB_PORT=5432
+DB_USER=user
+DB_PASSWORD=password
+DB_NAME=tickethub_nest
 
-# Auth / JWT
-JWT_SECRET=super_secret_change_me
+# Auth
+JWT_SECRET=un_secreto_muy_seguro
 JWT_EXPIRES_IN=1d
 
 # Swagger
 SWAGGER_ENABLED=true
-
-# CORS
-CORS_ORIGIN=*
-
-# Rate limiting
-RATE_LIMIT_WINDOW_MS=60000
-RATE_LIMIT_MAX=100
 ```
-
-> **Nota:** Si quieres usar la misma base de datos del proyecto Node, cambia el valor de `MONGO_URI` a: `mongodb://localhost:27017/ticketsdb`
-
----
-
-## 🐳 Configuración de la Base de Datos con Docker
-
-### Opción A — Usando docker-compose (recomendado)
-
-Crea un archivo `docker-compose.yml` en la raíz del proyecto:
-
-```yaml
-services:
-  mongo:
-    image: mongo:7
-    container_name: tickets_mongo
-    ports:
-      - "27017:27017"
-    volumes:
-      - mongo_data:/data/db
-    healthcheck:
-      test: ["CMD", "mongosh", "--quiet", "--eval", "db.runCommand({ ping: 1 }).ok"]
-      interval: 5s
-      timeout: 3s
-      retries: 10
-
-  mongo-express:
-    image: mongo-express:1
-    container_name: tickets_mongo_express
-    ports:
-      - "8081:8081"
-    environment:
-      ME_CONFIG_MONGODB_SERVER: mongo
-      ME_CONFIG_MONGODB_ENABLE_ADMIN: "true"
-    depends_on:
-      - mongo
-
-volumes:
-  mongo_data:
-```
-
-Luego levanta los servicios:
-
-```bash
-docker compose up -d
-docker compose ps
-```
-
-- MongoDB disponible en → `mongodb://localhost:27017`
-- UI (opcional): Mongo Express en → `http://localhost:8081`
-
-### Opción B — Sin compose (comando directo)
-
-```bash
-docker run -d --name tickets_mongo -p 27017:27017 -v mongo_data:/data/db mongo:7
-```
-
----
-
-## 🏃 Ejecutar el Servidor
-
-Modo desarrollo (con hot-reload):
-
-```bash
-npm run start:dev
-```
-
-Deberías ver:
-
-```
-Nest application successfully started
-Server running on http://localhost:3000/api | Swagger: http://localhost:3000/docs
-```
-
----
-
-## 📚 Documentación (Swagger)
-
-Una vez corriendo la app:
-
-- **Base URL:** `http://localhost:3000/api`
-- **Swagger UI:** `http://localhost:3000/docs`
-
-En Postman, crea una variable de entorno `baseUrl = http://localhost:3000/api`
-
----
-
-## 📦 Dependencias Principales (ya instaladas)
-
-### Core
-
-- @nestjs/common
-- @nestjs/core
-- @nestjs/platform-express
-- @nestjs/config
-
-### Seguridad y Autenticación
-
-- helmet
-- @nestjs/jwt
-- @nestjs/passport
-- passport
-- passport-jwt
-- bcrypt
 
 ### Base de Datos
 
-- @nestjs/mongoose
-- mongoose
+El proyecto utiliza **PostgreSQL**. La configuración de Docker Compose ya está lista:
 
-### Utilidades
-
-- rxjs
-- reflect-metadata
-- class-validator
-- class-transformer
-
-### Documentación
-
-- @nestjs/swagger
-- swagger-ui-express
-
-### Testing
-
-- jest
-- supertest
-- ts-jest
+```yaml
+services:
+  postgres:
+    image: postgres:15
+    container_name: tickethub_postgres
+    ports:
+      - '5432:5432'
+    environment:
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: tickethub_nest
+```
 
 ---
 
-## 🛠️ Scripts Útiles
+## 🏃 Ejecución
+
+### Modo Desarrollo (recomendado)
 
 ```bash
-# Desarrollo
 npm run start:dev
+```
 
-# Build & producción
+La aplicación estará disponible en:
+
+- **API Base:** `http://localhost:3000/api`
+- **Swagger UI:** `http://localhost:3000/docs`
+
+### Modo Producción
+
+```bash
 npm run build
 npm run start:prod
-
-# Linter y formato
-npm run lint
-npm run format
-
-# Pruebas unitarias
-npm run test
-npm run test:watch
-npm run test:cov
-
-# Pruebas E2E
-npm run test:e2e
 ```
+
+### Poblar la Base de Datos (Seed)
+
+Para inicializar la base de datos con datos de prueba (usuarios, roles, permisos, eventos):
+
+```bash
+npm run seed
+```
+
+Esto creará:
+- Permisos básicos del sistema
+- Roles (Admin, Organizer, Buyer)
+- Usuarios de prueba
+- Categorías y venues de ejemplo
+- Eventos de prueba
 
 ---
 
-## 🔄 Flujo de Trabajo para el Equipo
+## 🏗 Arquitectura
 
-### 1. Pull del repositorio principal
-
-```bash
-git pull origin main
-```
-
-### 2. Crea tu rama de feature
-
-```bash
-git checkout -b feature/<modulo-o-tarea>
-```
-
-### 3. Configura tu entorno
-
-- Copia el archivo `.env.example` a `.env`
-- Asegúrate de tener Mongo levantado (`docker compose up -d`)
-
-### 4. Desarrolla tu módulo
-
-- Sigue el patrón de módulos (users, events, tickets, purchases, auth)
-
-### 5. Ejecuta tests y lint antes de hacer commit
-
-```bash
-npm run lint
-npm run test
-```
-
-### 6. Commit siguiendo convención
-
-```bash
-git commit -m "feature(auth): implement login and jwt strategy"
-```
-
-### 7. Push y PR
-
-```bash
-git push origin feature/<modulo-o-tarea>
-```
-
----
-
-## 📁 Estructura Esperada del Proyecto
+### Estructura del Proyecto
 
 ```
 nestjs-nexus/
-├─ src/
-│  ├─ app.module.ts
-│  ├─ main.ts
-│  ├─ common/
-│  ├─ auth/
-│  ├─ users/
-│  ├─ events/
-│  ├─ tickets/
-│  └─ purchases/
-├─ test/
-├─ docker-compose.yml
-├─ package.json
-├─ .env
-└─ .env.example
+├── src/
+│   ├── main.ts                    # Punto de entrada
+│   ├── app.module.ts              # Módulo raíz
+│   ├── common/                    # Guards, decorators, interceptors
+│   │   ├── guards/
+│   │   │   ├── jwt-auth.guard.ts
+│   │   │   └── permissions.guard.ts
+│   │   └── decorators/
+│   │       ├── user.decorator.ts
+│   │       └── permissions.decorator.ts
+│   ├── modules/
+│   │   ├── auth/                  # Autenticación y 2FA
+│   │   ├── users/                 # Gestión de usuarios
+│   │   ├── roles/                 # Gestión de roles
+│   │   ├── permissions/           # Gestión de permisos
+│   │   ├── events/                # Gestión de eventos y tipos de boletos
+│   │   ├── tickets/               # Gestión de boletos
+│   │   ├── purchases/             # Gestión de compras
+│   │   ├── venues/                # Gestión de venues
+│   │   ├── event-categories/      # Categorías de eventos
+│   │   └── seed/                  # Servicio de inicialización
+│   └── scripts/
+│       └── seed.ts                # Script de población de datos
+├── test/
+│   ├── app.e2e-spec.ts           # Pruebas end-to-end
+│   └── jest-e2e.json             # Configuración de Jest E2E
+├── docker-compose.yml             # Configuración de PostgreSQL
+├── .env.example                   # Variables de entorno de ejemplo
+└── package.json
+```
+
+### Patrón de Módulos
+
+Cada módulo sigue una estructura consistente:
+
+```
+module/
+├── entities/                 # Entidades TypeORM
+│   ├── entity.entity.ts
+│   └── join-table.entity.ts (si aplica)
+├── dtos/                    # Data Transfer Objects
+│   ├── create-module.dto.ts
+│   ├── update-module.dto.ts
+│   └── response-module.dto.ts
+├── mappers/                 # Transformación Entity ↔ DTO
+│   └── module.mapper.ts
+├── module.controller.ts     # Controlador REST
+├── module.service.ts        # Lógica de negocio
+└── module.module.ts         # Configuración del módulo
+```
+
+### Tecnologías Principales
+
+**Framework y Core:**
+- NestJS 11 - Framework backend
+- TypeScript 5.7 - Lenguaje
+- Node.js 20+ - Runtime
+
+**Base de Datos:**
+- PostgreSQL 15 - Base de datos relacional
+- TypeORM 0.3 - ORM
+
+**Autenticación y Seguridad:**
+- Passport JWT - Estrategia de autenticación
+- bcrypt - Hash de contraseñas
+- otplib - Generación de códigos TOTP para 2FA
+- qrcode - Generación de códigos QR para 2FA
+- helmet - Seguridad HTTP
+
+**Validación y Transformación:**
+- class-validator - Validación de DTOs
+- class-transformer - Transformación de datos
+
+**Documentación:**
+- Swagger/OpenAPI - Documentación de API
+
+**Testing:**
+- Jest - Framework de pruebas
+- Supertest - Pruebas HTTP
+
+---
+
+## 💾 Persistencia de Datos
+
+### Base de Datos: PostgreSQL 15
+
+La API utiliza **PostgreSQL** como sistema de gestión de base de datos relacional, con **TypeORM** como ORM.
+
+#### Modelo de Datos
+
+
+
+#### Seed de Datos
+
+El proyecto incluye un servicio de seed para poblar la base de datos con datos iniciales:
+
+**Ubicación:** `src/modules/seed/seed.service.ts`
+
+**Ejecutar seed:**
+```bash
+npm run seed
+```
+
+**Datos creados:**
+- 20+ permisos del sistema
+- 3 roles (Admin, Organizer, Buyer)
+- 4 usuarios de prueba con diferentes roles
+- 4 categorías de eventos
+- 2 venues
+- 3 eventos de ejemplo con tipos de boletos
+
+---
+
+## 🧪 Pruebas
+
+### Estrategia de Testing
+
+El proyecto implementa una estrategia de testing exhaustiva con enfoque en **pruebas end-to-end (E2E)** que validan flujos completos de la aplicación.
+
+### Pruebas End-to-End
+
+**Ubicación:** `test/app.e2e-spec.ts`
+
+Las pruebas E2E cubren **461 líneas de código** y validan todos los flujos críticos de la aplicación.
+
+#### Ejecución de Pruebas
+
+```bash
+# Pruebas E2E completas
+npm run test:e2e
+
+# Pruebas unitarias (si se implementan)
+npm run test
+
+# Pruebas con coverage
+npm run test:cov
+
+# Pruebas en modo watch
+npm run test:watch
+```
+
+#### Resultados de las Pruebas
+
+Para ejecutar las pruebas y ver los resultados:
+
+```bash
+npm run test:e2e
+```
+
+**Salida esperada:**
+
+```
+PASS  test/app.e2e-spec.ts
+  App E2E Tests
+    1. Authentication Module
+      ✓ should login Admin (XX ms)
+      ✓ should login Organizer 1 (XX ms)
+      ✓ should login Organizer 2 (XX ms)
+      ✓ should login Buyer (XX ms)
+      ✓ should fail to login with wrong password (XX ms)
+    2. Admin-Only Management (Permissions, Roles, Users)
+      ✓ should forbid Buyer from accessing Permissions (XX ms)
+      ✓ Admin should create a new Permission (XX ms)
+      ... (todos los tests pasan)
+    3. Venues and Categories Management
+      ✓ Organizer should be forbidden from creating a Venue (XX ms)
+      ... (todos los tests pasan)
+    4. Full Event Lifecycle and Purchase Flow
+      ✓ Organizer 1 should create an Event (XX ms)
+      ... (todos los tests pasan)
+
+Test Suites: 1 passed, 1 total
+Tests:       XX passed, XX total
 ```
 
 ---
 
-## 🔧 Solución de Problemas
+## 📚 API y Documentación
 
-### Error: Mongo no se conecta
+### Swagger (OpenAPI)
 
-- Asegúrate de que Docker está corriendo
-- Verifica los contenedores:
+La API está completamente documentada con **Swagger/OpenAPI 3.0**.
+
+**Acceso a la documentación:**
+
+```
+http://localhost:3000/docs
+```
+
+### Autenticación en Swagger
+
+Para probar endpoints protegidos:
+
+1. Hacer login en `POST /api/auth/login`
+2. Copiar el `access_token` de la respuesta
+3. Hacer clic en el botón "Authorize" en la parte superior
+4. Ingresar: `Bearer {access_token}`
+5. Hacer clic en "Authorize"
+
+### Endpoints por Módulo
+
+#### Auth
+
+| Método | Endpoint | Descripción | Autenticación |
+|--------|----------|-------------|---------------|
+| POST | `/api/auth/register` | Registrar nuevo usuario | No |
+| POST | `/api/auth/login` | Login básico | No |
+| POST | `/api/auth/login-2fa` | Login con 2FA | No |
+| POST | `/api/auth/refresh` | Refrescar tokens | No |
+| POST | `/api/auth/logout` | Cerrar sesión | Sí |
+| GET | `/api/auth/setup-2fa` | Configurar 2FA | Sí |
+| POST | `/api/auth/enable-2fa` | Habilitar 2FA | Sí |
+| POST | `/api/auth/disable-2fa` | Deshabilitar 2FA | Sí |
+| POST | `/api/auth/verify-2fa` | Verificar código 2FA | Sí |
+
+#### Users
+
+| Método | Endpoint | Descripción | Permisos |
+|--------|----------|-------------|----------|
+| GET | `/api/users` | Listar usuarios | `users:read` |
+| GET | `/api/users/:id` | Obtener usuario | `users:read` |
+| POST | `/api/users` | Crear usuario | `users:create` |
+| PATCH | `/api/users/:id` | Actualizar usuario | `users:update` |
+| DELETE | `/api/users/:id` | Eliminar usuario | `users:delete` |
+
+#### Roles
+
+| Método | Endpoint | Descripción | Permisos |
+|--------|----------|-------------|----------|
+| GET | `/api/roles` | Listar roles | `roles:read` |
+| GET | `/api/roles/:id` | Obtener rol | `roles:read` |
+| POST | `/api/roles` | Crear rol | `roles:create` |
+| PATCH | `/api/roles/:id` | Actualizar rol | `roles:update` |
+| DELETE | `/api/roles/:id` | Eliminar rol | `roles:delete` |
+
+#### Permissions
+
+| Método | Endpoint | Descripción | Permisos |
+|--------|----------|-------------|----------|
+| GET | `/api/permissions` | Listar permisos | `permissions:read` |
+| GET | `/api/permissions/:id` | Obtener permiso | `permissions:read` |
+| POST | `/api/permissions` | Crear permiso | `permissions:create` |
+| PATCH | `/api/permissions/:id` | Actualizar permiso | `permissions:update` |
+| DELETE | `/api/permissions/:id` | Eliminar permiso | `permissions:delete` |
+
+#### Events
+
+| Método | Endpoint | Descripción | Permisos |
+|--------|----------|-------------|----------|
+| GET | `/api/events` | Listar eventos | `events:read` |
+| GET | `/api/events/:id` | Obtener evento | `events:read` |
+| POST | `/api/events` | Crear evento | `events:create` |
+| PATCH | `/api/events/:id` | Actualizar evento | `events:update` + ownership |
+| DELETE | `/api/events/:id` | Eliminar evento | `events:delete` + ownership |
+| PATCH | `/api/events/:id/status` | Cambiar estado | `events:approve` |
+| GET | `/api/events/:id/ticket-types` | Listar tipos de boletos | `events:read` |
+| POST | `/api/events/:id/ticket-types` | Crear tipo de boleto | `events:update` + ownership |
+| PATCH | `/api/events/:eventId/ticket-types/:id` | Actualizar tipo de boleto | `events:update` + ownership |
+| DELETE | `/api/events/:eventId/ticket-types/:id` | Eliminar tipo de boleto | `events:update` + ownership |
+
+#### Tickets
+
+| Método | Endpoint | Descripción | Permisos |
+|--------|----------|-------------|----------|
+| GET | `/api/tickets/:ticketCode` | Obtener boleto | `tickets:read` |
+| POST | `/api/tickets/validate/:ticketCode` | Validar boleto | `tickets:validate` + ownership |
+
+#### Purchases
+
+| Método | Endpoint | Descripción | Permisos |
+|--------|----------|-------------|----------|
+| GET | `/api/purchases` | Listar compras propias | `purchases:read` |
+| GET | `/api/purchases/:id` | Obtener compra | `purchases:read` + ownership |
+| POST | `/api/purchases` | Crear compra | `purchases:create` |
+
+#### Venues
+
+| Método | Endpoint | Descripción | Permisos |
+|--------|----------|-------------|----------|
+| GET | `/api/venues` | Listar venues | Público |
+| GET | `/api/venues/:id` | Obtener venue | Público |
+| POST | `/api/venues` | Crear venue | `venues:create` |
+| PATCH | `/api/venues/:id` | Actualizar venue | `venues:update` |
+| DELETE | `/api/venues/:id` | Eliminar venue | `venues:delete` |
+
+#### Event Categories
+
+| Método | Endpoint | Descripción | Permisos |
+|--------|----------|-------------|----------|
+| GET | `/api/event-categories` | Listar categorías | Público |
+| GET | `/api/event-categories/:id` | Obtener categoría | Público |
+| POST | `/api/event-categories` | Crear categoría | `event-categories:create` |
+| PATCH | `/api/event-categories/:id` | Actualizar categoría | `event-categories:update` |
+| DELETE | `/api/event-categories/:id` | Eliminar categoría | `event-categories:delete` |
+
+## 🛠️ Scripts Útiles
+
+### Desarrollo
 
 ```bash
+# Modo desarrollo con hot-reload
+npm run start:dev
+
+# Modo debug
+npm run start:debug
+
+# Modo producción
+npm run build
+npm run start:prod
+```
+
+### Base de Datos
+
+```bash
+# Iniciar PostgreSQL
+docker compose up -d
+
+# Detener PostgreSQL
+docker compose down
+
+# Ver logs de PostgreSQL
+docker logs tickethub_postgres
+
+# Verificar estado
 docker compose ps
-docker logs tickets_mongo --tail=100
+
+# Poblar base de datos
+npm run seed
 ```
 
-- Si usas WSL2, prueba con: `MONGO_URI=mongodb://host.docker.internal:27017/tickets_nest`
-
-### Error de puerto ocupado
+### Testing
 
 ```bash
-PORT=3001 npm run start:dev
+# Pruebas E2E
+npm run test:e2e
+
+# Pruebas unitarias
+npm run test
+
+# Pruebas en modo watch
+npm run test:watch
+
+# Coverage
+npm run test:cov
+
+# Modo debug de tests
+npm run test:debug
 ```
 
-### Swagger no carga
+### Calidad de Código
 
-- Asegúrate de tener en `.env`: `SWAGGER_ENABLED=true`
+```bash
+# Linter (ESLint con auto-fix)
+npm run lint
 
-### Error de JWT
+# Formateo de código (Prettier)
+npm run format
+```
 
-- Agrega o corrige en `.env`: `JWT_SECRET=super_secret_change_me`
+### Docker
+
+```bash
+# Levantar servicios
+docker compose up -d
+
+# Detener servicios
+docker compose down
+
+# Ver logs
+docker compose logs -f
+
+# Eliminar volúmenes (limpieza completa)
+docker compose down -v
+```
+
+---
+
+## 📝 Notas Adicionales
+
+### Seguridad
+
+- Las contraseñas se hashean con bcrypt (10 rounds)
+- JWT con refresh tokens
+- Helmet para headers de seguridad HTTP
+- Validación estricta de inputs (class-validator)
+- CORS configurado
+- 2FA opcional con TOTP
+
+### Convenciones de Código
+
+- **Commits:** `<type>(<scope>): <message>`
+  - Ejemplo: `feat(events): add ticket type management`
+- **Ramas:** `feature/<nombre>`, `bugfix/<nombre>`
+- **Código:** ESLint + Prettier
+- **Naming:** camelCase para variables, PascalCase para clases
+
+### Contribución
+
+Para contribuir al proyecto:
+
+1. Crea una rama: `git checkout -b feature/mi-feature`
+2. Realiza cambios y commits
+3. Ejecuta tests: `npm run test:e2e`
+4. Ejecuta linter: `npm run lint`
+5. Push: `git push origin feature/mi-feature`
+6. Crea Pull Request a `develop`
+
+---
+
+**Desarrollado con ❤️ por el equipo de TicketHub**
