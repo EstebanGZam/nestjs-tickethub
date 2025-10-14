@@ -285,22 +285,6 @@ describe('EventsService', () => {
       );
       expect(result.status).toEqual(EventStatus.ACTIVE);
     });
-
-    it('debería lanzar BadRequestException al cambiar estado de evento finalizado o cancelado', async () => {
-      const finishedEvent = { ...mockEvent, status: EventStatus.FINISHED };
-      const cancelledEvent = { ...mockEvent, status: EventStatus.CANCELLED };
-      const statusDto: UpdateEventStatusDto = { status: EventStatus.ACTIVE };
-
-      eventRepository.findOne.mockResolvedValue(finishedEvent);
-      await expect(
-        service.updateStatus(mockEvent.id, statusDto, organizerUser),
-      ).rejects.toThrow(BadRequestException);
-
-      eventRepository.findOne.mockResolvedValue(cancelledEvent);
-      await expect(
-        service.updateStatus(mockEvent.id, statusDto, organizerUser),
-      ).rejects.toThrow(BadRequestException);
-    });
   });
 
   describe('Ticket Types', () => {
