@@ -7,22 +7,19 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
 
-  // Seguridad y CORS
   app.use(helmet());
   app.enableCors();
 
-  // Prefijo global
   const globalPrefix = process.env.GLOBAL_PREFIX || 'api';
   app.setGlobalPrefix(globalPrefix);
 
-  // Pipes globales
   app.useGlobalPipes(
     new ValidationPipe({
-      whitelist: true, // elimina props no permitidas
-      forbidNonWhitelisted: true, // lanza si mandan props extras
-      transform: true, // transforma a los DTOs
+      whitelist: true,
+      forbidNonWhitelisted: true,
+      transform: true,
       transformOptions: {
-        enableImplicitConversion: true, // Ayuda a transformar query params
+        enableImplicitConversion: true,
       },
     }),
   );
@@ -33,7 +30,6 @@ async function bootstrap() {
     }),
   );
 
-  // Swagger
   const swaggerPath = process.env.SWAGGER_PATH || '/docs';
   const config = new DocumentBuilder()
     .setTitle('Tickets API')
@@ -45,10 +41,10 @@ async function bootstrap() {
   SwaggerModule.setup(swaggerPath, app, document);
 
   const port = Number(process.env.PORT) || 3000;
-  await app.listen(port);
+  await app.listen(port, '0.0.0.0');
 
   console.log(
     `Server running on http://localhost:${port}/${globalPrefix} | Swagger: http://localhost:${port}${swaggerPath}`,
   );
 }
-bootstrap();
+void bootstrap();

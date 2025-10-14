@@ -1,4 +1,151 @@
-import { Injectable } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+} from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { DataSource, Repository } from 'typeorm';
+import * as crypto from 'crypto';
+
+import { CreatePurchaseDto } from './dto/create-purchase.dto';
+import { Purchase, PurchaseStatus } from './entities/purchase.entity';
+import { Ticket } from '../tickets/entities/ticket.entity';
+import { Event } from '../events/entities/event.entity';
+import { TicketType } from '../events/entities/ticket-type.entity';
+import { User } from '../users/entities/user.entity';
+import { EventStatus } from '../events/enums/event-status.enum';
+import { PurchaseMapper } from './mappers/purchase.mapper';
+import { ResponsePurchaseDto } from './dto/response-purchase.dto';
 
 @Injectable()
-export class PurchasesService {}
+export class PurchasesService {
+  constructor(
+    @InjectRepository(Purchase)
+    private readonly purchaseRepo: Repository<Purchase>,
+    @InjectRepository(Event)
+    private readonly eventRepo: Repository<Event>,
+    @InjectRepository(TicketType)
+    private readonly ticketTypeRepo: Repository<TicketType>,
+    private readonly dataSource: DataSource,
+  ) {}
+
+  /**
+   * Creates a purchase and generates the corresponding tickets within a database transaction.
+   * @param createPurchaseDto - The data needed to create the purchase.
+   * @param user - The user making the purchase.
+   * @returns The newly created purchase with its tickets.
+   */
+  async create(
+    createPurchaseDto: CreatePurchaseDto,
+    user: User,
+  ): Promise<ResponsePurchaseDto> {
+    const { eventId, ticketTypeId, quantity } = createPurchaseDto;
+    const queryRunner = this.dataSource.createQueryRunner();
+    await queryRunner.connect();
+    await queryRunner.startTransaction();
+
+    try {
+      const event = await queryRunner.manager.findOneBy(Event, { id: eventId });
+      if (!event) {
+        throw new NotFoundException(`Event with ID ${eventId} not found.`);
+      }
+
+      // Validate event status - only ACTIVE and PRE_SALE events can be purchased
+      if (
+        event.status !== EventStatus.ACTIVE &&
+        event.status !== EventStatus.PRE_SALE
+      ) {
+        throw new BadRequestException(
+          `Event is not available for purchase. Current status: ${event.status}. ` +
+            `Only ACTIVE and PRE_SALE events can be purchased.`,
+        );
+      }
+
+      const ticketType = await queryRunner.manager.findOne(TicketType, {
+        where: { id: ticketTypeId, event: { id: eventId } },
+      });
+      if (!ticketType) {
+        throw new NotFoundException(
+          `TicketType with ID ${ticketTypeId} for the specified event not found.`,
+        );
+      }
+
+      if (ticketType.quantity < quantity) {
+        throw new BadRequestException(
+          `Not enough tickets available. Only ${ticketType.quantity} left.`,
+        );
+      }
+
+      ticketType.quantity -= quantity;
+      await queryRunner.manager.save(ticketType);
+
+      const totalAmount = ticketType.price * quantity;
+      const purchase = queryRunner.manager.create(Purchase, {
+        user,
+        event,
+        totalAmount,
+        status: PurchaseStatus.COMPLETED,
+      });
+      const savedPurchase = await queryRunner.manager.save(purchase);
+
+      const ticketsToCreate: Ticket[] = [];
+      for (let i = 0; i < quantity; i++) {
+        const ticket = queryRunner.manager.create(Ticket, {
+          purchase: savedPurchase,
+          ticketType,
+          price: ticketType.price,
+          ticketCode: this.generateTicketCode(),
+          qrCodeHash: this.generateQrCodeHash(),
+          seat: 'General Access',
+        });
+        ticketsToCreate.push(ticket);
+      }
+      await queryRunner.manager.save(ticketsToCreate);
+
+      await queryRunner.commitTransaction();
+      savedPurchase.tickets = ticketsToCreate;
+      return PurchaseMapper.toResponseDto(savedPurchase);
+    } catch (error) {
+      await queryRunner.rollbackTransaction();
+      throw error;
+    } finally {
+      await queryRunner.release();
+    }
+  }
+
+  /**
+   * Finds all purchases made by a specific user.
+   * @param userId - The ID of the user whose purchases are to be retrieved.
+   * @returns A list of the user's purchases with their tickets.
+   */
+  async findUserPurchases(userId: string): Promise<ResponsePurchaseDto[]> {
+    const purchases = await this.purchaseRepo.find({
+      where: { user: { id: userId } },
+      relations: ['event', 'tickets', 'tickets.ticketType'],
+      order: { purchaseDate: 'DESC' },
+    });
+
+    if (!purchases) {
+      return [];
+    }
+
+    return purchases.map((purchase) => PurchaseMapper.toResponseDto(purchase));
+  }
+
+  /**
+   * Generates a random 8-character uppercase hex string for a ticket
+   */
+  private generateTicketCode(): string {
+    return crypto.randomBytes(4).toString('hex').toUpperCase();
+  }
+
+  /**
+   * Generates a secure SHA-256 hash from a UUID for the QR code.
+   */
+  private generateQrCodeHash(): string {
+    return crypto
+      .createHash('sha256')
+      .update(crypto.randomUUID())
+      .digest('hex');
+  }
+}

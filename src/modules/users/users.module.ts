@@ -10,5 +10,6 @@ import { Role } from '../roles/entities/role.entity';
   providers: [UsersService],
   controllers: [UsersController],
   imports: [TypeOrmModule.forFeature([User, UserRole, Role])],
+  exports: [UsersService],
 })
 export class UsersModule {}

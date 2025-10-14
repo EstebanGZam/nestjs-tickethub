@@ -15,6 +15,10 @@ import { RoleMapper } from './mappers/role.mapper';
 import { Permission } from '../permissions/entities/permission.entity';
 import { UserRole } from '../users/entities/user-role.entity';
 
+/**
+ * Service for managing roles and their permissions.
+ * Handles creation, retrieval, update, and deletion of roles, as well as validation logic.
+ */
 @Injectable()
 export class RolesService {
   constructor(
@@ -28,6 +32,13 @@ export class RolesService {
     private readonly userRoleRepo: Repository<UserRole>,
   ) {}
 
+  /**
+   * Creates a new role with the specified permissions.
+   * Throws ConflictException if the role name already exists.
+   * Throws BadRequestException if any permission does not exist.
+   * @param createRoleDto - DTO containing role name and permission IDs.
+   * @returns The created role as a response DTO.
+   */
   async create(createRoleDto: CreateRoleDto): Promise<ResponseRoleDto> {
     await this.validateNameNotExists(createRoleDto.name);
     const permissions = await this.validatePermissions(
@@ -48,6 +59,10 @@ export class RolesService {
     return RoleMapper.toResponseDto(roleWithPerms);
   }
 
+  /**
+   * Retrieves all roles, including their permissions, ordered by name.
+   * @returns Array of response DTOs for all roles.
+   */
   async findAll(): Promise<ResponseRoleDto[]> {
     const roles = await this.roleRepo.find({
       relations: ['rolePermissions', 'rolePermissions.permission'],
@@ -56,11 +71,26 @@ export class RolesService {
     return RoleMapper.toResponseDtoList(roles);
   }
 
+  /**
+   * Retrieves a single role by its ID, including permissions.
+   * Throws NotFoundException if the role does not exist.
+   * @param id - The UUID of the role to retrieve.
+   * @returns The role as a response DTO.
+   */
   async findOne(id: string): Promise<ResponseRoleDto> {
     const role = await this.findEntityById(id);
     return RoleMapper.toResponseDto(role);
   }
 
+  /**
+   * Updates an existing role's name and/or permissions.
+   * Throws NotFoundException if the role does not exist.
+   * Throws ConflictException if the new name is already in use.
+   * Throws BadRequestException if any permission does not exist.
+   * @param id - The UUID of the role to update.
+   * @param updateRoleDto - DTO with updated name and/or permission IDs.
+   * @returns The updated role as a response DTO.
+   */
   async update(
     id: string,
     updateRoleDto: UpdateRoleDto,
@@ -90,6 +120,12 @@ export class RolesService {
     return RoleMapper.toResponseDto(updatedRole);
   }
 
+  /**
+   * Deletes a role by its ID.
+   * Throws NotFoundException if the role does not exist.
+   * Throws ConflictException if the role is assigned to any users.
+   * @param id - The UUID of the role to delete.
+   */
   async remove(id: string): Promise<void> {
     const role = await this.findEntityById(id);
 
@@ -108,6 +144,12 @@ export class RolesService {
     await this.roleRepo.remove(role);
   }
 
+  /**
+   * Finds a role entity by its ID, including permissions.
+   * Throws NotFoundException if not found.
+   * @param id - The UUID of the role.
+   * @returns The Role entity.
+   */
   private async findEntityById(id: string): Promise<Role> {
     const role = await this.roleRepo.findOne({
       where: { id },
@@ -119,6 +161,11 @@ export class RolesService {
     return role;
   }
 
+  /**
+   * Validates that a role name does not already exist in the database.
+   * Throws ConflictException if the name is already in use.
+   * @param name - The role name to check.
+   */
   private async validateNameNotExists(name: string): Promise<void> {
     const existing = await this.roleRepo.findOne({ where: { name } });
     if (existing) {
@@ -126,6 +173,12 @@ export class RolesService {
     }
   }
 
+  /**
+   * Validates that all provided permission IDs exist in the database.
+   * Throws BadRequestException if any are missing.
+   * @param permissionIds - Array of permission UUIDs to validate.
+   * @returns Array of Permission entities.
+   */
   private async validatePermissions(
     permissionIds?: string[],
   ): Promise<Permission[]> {
