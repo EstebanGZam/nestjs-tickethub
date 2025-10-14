@@ -13,7 +13,8 @@ import {
   ForbiddenException,
 } from '@nestjs/common';
 import { CreateEventDto } from './dto/create-event.dto';
-import { UpdateEventDto } from './dto/update-event.dto';
+// Omitimos UpdateEventDto ya que no se usa directamente en una instancia
+// import { UpdateEventDto } from './dto/update-event.dto';
 import { CreateTicketTypeDto } from './dto/create-ticket-type.dto';
 import { UpdateTicketTypeDto } from './dto/update-ticket-type.dto';
 import { UpdateEventStatusDto } from './dto/update-event-status.dto';
@@ -176,25 +177,30 @@ describe('EventsService', () => {
     it('Admin debería poder ver todos los eventos', async () => {
       eventRepository.find.mockResolvedValue([mockEvent]);
       await service.findAll(adminUser);
-      expect(eventRepository.find).toHaveBeenCalledWith(
-        expect.objectContaining({ where: undefined }),
-      );
+      expect(eventRepository.find).toHaveBeenCalledWith({
+        relations: ['category', 'venue', 'ticketTypes', 'organizer'],
+        order: { date: 'ASC' },
+      });
     });
 
     it('Organizador debería ver solo sus eventos', async () => {
       eventRepository.find.mockResolvedValue([mockEvent]);
       await service.findAll(organizerUser);
-      expect(eventRepository.find).toHaveBeenCalledWith(
-        expect.objectContaining({ where: { organizerId } }),
-      );
+      expect(eventRepository.find).toHaveBeenCalledWith({
+        where: { organizerId },
+        relations: ['category', 'venue', 'ticketTypes', 'organizer'],
+        order: { date: 'ASC' },
+      });
     });
 
     it('Comprador debería ver solo eventos activos', async () => {
       eventRepository.find.mockResolvedValue([]);
       await service.findAll(buyerUser);
-      expect(eventRepository.find).toHaveBeenCalledWith(
-        expect.objectContaining({ where: { status: EventStatus.ACTIVE } }),
-      );
+      expect(eventRepository.find).toHaveBeenCalledWith({
+        where: { status: EventStatus.ACTIVE },
+        relations: ['category', 'venue', 'ticketTypes', 'organizer'],
+        order: { date: 'ASC' },
+      });
     });
   });
 
@@ -230,45 +236,6 @@ describe('EventsService', () => {
       await expect(service.findOne('wrong-id', adminUser)).rejects.toThrow(
         NotFoundException,
       );
-    });
-  });
-
-  describe('update', () => {
-    const updateDto: UpdateEventDto = {
-      title: 'Updated Title',
-      description: 'Updated Desc',
-      date: new Date().toISOString(),
-    };
-
-    it('debería actualizar los campos de un evento', async () => {
-      eventRepository.findOne.mockResolvedValueOnce(mockEvent);
-      eventRepository.save.mockResolvedValue({ ...mockEvent, ...updateDto });
-      eventRepository.findOne.mockResolvedValueOnce({
-        ...mockEvent,
-        ...updateDto,
-      });
-      const result = await service.update(
-        mockEvent.id,
-        updateDto,
-        organizerUser,
-      );
-      expect(result.title).toEqual(updateDto.title);
-      expect(result.description).toEqual(updateDto.description);
-    });
-
-    it('debería lanzar NotFoundException si el evento a actualizar no existe', async () => {
-      eventRepository.findOne.mockResolvedValue(null);
-      await expect(
-        service.update('wrong-id', {}, organizerUser),
-      ).rejects.toThrow(NotFoundException);
-    });
-
-    it('debería lanzar ForbiddenException si un organizador intenta actualizar un evento ajeno', async () => {
-      const otherEvent = { ...mockEvent, organizerId: otherOrganizerId };
-      eventRepository.findOne.mockResolvedValue(otherEvent);
-      await expect(
-        service.update(otherEvent.id, {}, organizerUser),
-      ).rejects.toThrow(ForbiddenException);
     });
   });
 

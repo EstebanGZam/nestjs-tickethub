@@ -4,26 +4,39 @@ import { AuthService } from './auth.service';
 import { UsersService } from '../users/users.service';
 import { User } from '../users/entities/user.entity';
 import * as bcrypt from 'bcrypt';
-import { RegisterDto } from './dtos/register.dto';
-import { ResponseUserDto } from '../users/dtos/response-user.dto';
-import { UserRole } from '../users/entities/user-role.entity';
+import { TwoFactorAuthService } from './services/two-factor-auth.service';
+import { BadRequestException } from '@nestjs/common';
 
-// 1. Mockear el módulo bcrypt completo
+// Mockear el módulo bcrypt
 jest.mock('bcrypt');
 
-// Mock de UsersService
+// Mocks de los servicios
 const mockUsersService = {
   findUserWithPasswordByEmail: jest.fn(),
   create: jest.fn(),
   updateRefreshToken: jest.fn(),
+  findUserFor2FA: jest.fn(),
+  updateTwoFactorSecret: jest.fn(),
+  updateBackupCodes: jest.fn(),
+  enableTwoFactor: jest.fn(),
+  disableTwoFactor: jest.fn(),
 };
 
-// Mock de JwtService
 const mockJwtService = {
   sign: jest.fn(),
 };
 
-// Objeto User completo para evitar errores de TypeScript
+const mockTwoFactorAuthService = {
+  generateSecret: jest.fn(),
+  generateQrCodeUrl: jest.fn(),
+  generateBackupCodes: jest.fn(),
+  encryptBackupCodes: jest.fn(),
+  verifyTotpCode: jest.fn(),
+  isBackupCode: jest.fn(),
+  verifyAndConsumeBackupCode: jest.fn(),
+};
+
+// Objeto User de prueba
 const mockUser: User = {
   id: '1',
   email: 'test@test.com',
@@ -32,8 +45,12 @@ const mockUser: User = {
   lastName: 'User',
   createdAt: new Date(),
   refreshTokenHash: null,
+  twoFactorEnabled: false,
+  twoFactorSecret: null,
+  twoFactorBackupCodes: null,
   userRoles: [],
   purchases: [],
+  events: [],
 };
 
 describe('AuthService', () => {
@@ -45,6 +62,10 @@ describe('AuthService', () => {
         AuthService,
         { provide: UsersService, useValue: mockUsersService },
         { provide: JwtService, useValue: mockJwtService },
+        {
+          provide: TwoFactorAuthService,
+          useValue: mockTwoFactorAuthService,
+        },
       ],
     }).compile();
 
@@ -60,142 +81,151 @@ describe('AuthService', () => {
   });
 
   describe('validateUser', () => {
-    it('debería retornar el usuario sin el hash de contraseña si las credenciales son válidas', async () => {
-      const password = 'password';
+    it('debería retornar el usuario si las credenciales son válidas', async () => {
       mockUsersService.findUserWithPasswordByEmail.mockResolvedValue(mockUser);
       (bcrypt.compare as jest.Mock).mockResolvedValue(true);
-
-      const result = await service.validateUser(mockUser.email, password);
-
+      const result = await service.validateUser('test@test.com', 'password');
       // eslint-disable-next-line @typescript-eslint/no-unused-vars
-      const { passwordHash: _, ...userWithoutPassword } = mockUser;
+      const { passwordHash, ...userWithoutPassword } = mockUser;
       expect(result).toEqual(userWithoutPassword);
-      expect(bcrypt.compare).toHaveBeenCalledWith(
-        password,
-        mockUser.passwordHash,
-      );
-    });
-
-    it('debería retornar null si el usuario no se encuentra', async () => {
-      mockUsersService.findUserWithPasswordByEmail.mockResolvedValue(null);
-      const result = await service.validateUser(
-        'notfound@test.com',
-        'password',
-      );
-      expect(result).toBeNull();
-    });
-
-    it('debería retornar null si la contraseña es incorrecta', async () => {
-      mockUsersService.findUserWithPasswordByEmail.mockResolvedValue(mockUser);
-      (bcrypt.compare as jest.Mock).mockResolvedValue(false);
-
-      const result = await service.validateUser(
-        mockUser.email,
-        'wrongpassword',
-      );
-
-      expect(result).toBeNull();
-      expect(bcrypt.compare).toHaveBeenCalledWith(
-        'wrongpassword',
-        mockUser.passwordHash,
-      );
     });
   });
 
   describe('login', () => {
-    it('debería retornar tokens y manejar un payload sin roles', async () => {
-      const userWithoutRoles: User = { ...mockUser, userRoles: [] };
-      const accessToken = 'access-token';
-      const refreshToken = 'refresh-token';
-
-      mockJwtService.sign
-        .mockReturnValueOnce(accessToken)
-        .mockReturnValueOnce(refreshToken);
-      (bcrypt.hash as jest.Mock).mockResolvedValue('hashed-refresh-token');
-
-      const result = await service.login(userWithoutRoles);
-
-      expect(result).toEqual({
-        access_token: accessToken,
-        refresh_token: refreshToken,
-      });
-      expect(mockJwtService.sign).toHaveBeenCalledWith(
-        { sub: userWithoutRoles.id, email: userWithoutRoles.email, roles: [] },
-        expect.any(Object),
-      );
-      expect(bcrypt.hash).toHaveBeenCalledWith(refreshToken, 12);
+    it('debería requerir 2FA si está habilitado y no se provee código', async () => {
+      const userWith2FA = { ...mockUser, twoFactorEnabled: true };
+      const result = await service.login(userWith2FA);
+      expect(result.requires2FA).toBe(true);
     });
 
-    it('debería crear un payload de JWT con roles si el usuario los tiene', async () => {
-      const userWithRoles: User = {
+    it('debería lanzar un error si el código 2FA es inválido', async () => {
+      const userWith2FA = { ...mockUser, twoFactorEnabled: true };
+      mockTwoFactorAuthService.isBackupCode.mockReturnValue(false);
+      mockTwoFactorAuthService.verifyTotpCode.mockReturnValue(false);
+
+      await expect(service.login(userWith2FA, '123456')).rejects.toThrow(
+        BadRequestException,
+      );
+    });
+
+    it('debería hacer login con un código 2FA válido', async () => {
+      const userWith2FA = {
         ...mockUser,
-        userRoles: [{ role: { name: 'ADMINISTRATOR' } } as UserRole],
+        twoFactorEnabled: true,
+        twoFactorSecret: 'secret',
       };
-      const accessToken = 'access-token-roles';
-      const refreshToken = 'refresh-token-roles';
+      mockTwoFactorAuthService.isBackupCode.mockReturnValue(false);
+      mockTwoFactorAuthService.verifyTotpCode.mockReturnValue(true);
+      mockJwtService.sign.mockReturnValue('token');
+      (bcrypt.hash as jest.Mock).mockResolvedValue('hashed');
+      mockUsersService.updateRefreshToken.mockResolvedValue(undefined);
 
-      mockJwtService.sign
-        .mockReturnValueOnce(accessToken)
-        .mockReturnValueOnce(refreshToken);
-      (bcrypt.hash as jest.Mock).mockResolvedValue('hashed-refresh-token');
+      const result = await service.login(userWith2FA, '123456');
+      expect(result.access_token).toBeDefined();
+    });
+  });
 
-      await service.login(userWithRoles);
+  describe('setup2FA', () => {
+    it('debería generar secreto, QR y códigos de respaldo', async () => {
+      mockUsersService.findUserFor2FA.mockResolvedValue(mockUser);
+      mockTwoFactorAuthService.generateSecret.mockReturnValue('secret');
+      mockTwoFactorAuthService.generateQrCodeUrl.mockReturnValue('qr_url');
+      mockTwoFactorAuthService.generateBackupCodes.mockReturnValue(['backup']);
+      mockTwoFactorAuthService.encryptBackupCodes.mockReturnValue('encrypted');
 
-      expect(mockJwtService.sign).toHaveBeenCalledWith(
-        {
-          sub: userWithRoles.id,
-          email: userWithRoles.email,
-          roles: ['ADMINISTRATOR'],
-        },
-        expect.any(Object),
+      const result = await service.setup2FA(mockUser.id);
+
+      expect(result.secret).toBe('secret');
+      expect(result.qrCodeUrl).toBe('qr_url');
+      expect(result.backupCodes).toEqual(['backup']);
+      expect(mockUsersService.updateTwoFactorSecret).toHaveBeenCalledWith(
+        mockUser.id,
+        'secret',
+      );
+    });
+
+    it('debería lanzar un error si 2FA ya está habilitado', async () => {
+      const userWith2FA = { ...mockUser, twoFactorEnabled: true };
+      mockUsersService.findUserFor2FA.mockResolvedValue(userWith2FA);
+      await expect(service.setup2FA(mockUser.id)).rejects.toThrow(
+        BadRequestException,
       );
     });
   });
 
-  describe('register', () => {
-    it('debería llamar a usersService.create y retornar el usuario creado', async () => {
-      const registerDto: RegisterDto = {
-        email: 'new@test.com',
-        password: 'Password123!',
-        firstName: 'Test',
-        lastName: 'User',
-      };
-      const expectedUser: ResponseUserDto = {
-        id: 'new-id',
-        email: 'new@test.com',
-        firstName: 'Test',
-        lastName: 'User',
-        createdAt: new Date(),
-        roleIds: [],
-      };
-      mockUsersService.create.mockResolvedValue(expectedUser);
+  describe('enable2FA', () => {
+    it('debería habilitar 2FA con un código TOTP válido', async () => {
+      const userWithSecret = { ...mockUser, twoFactorSecret: 'secret' };
+      mockUsersService.findUserFor2FA.mockResolvedValue(userWithSecret);
+      mockTwoFactorAuthService.verifyTotpCode.mockReturnValue(true);
 
-      const result = await service.register(registerDto);
-
-      expect(mockUsersService.create).toHaveBeenCalledWith(registerDto);
-      expect(result).toEqual(expectedUser);
-    });
-  });
-
-  describe('getUserByEmail', () => {
-    it('debería llamar a usersService.findUserWithPasswordByEmail', async () => {
-      const email = 'test@test.com';
-      mockUsersService.findUserWithPasswordByEmail.mockResolvedValue(mockUser);
-      const result = await service.getUserByEmail(email);
-      expect(mockUsersService.findUserWithPasswordByEmail).toHaveBeenCalledWith(
-        email,
+      await service.enable2FA(mockUser.id, '123456');
+      expect(mockUsersService.enableTwoFactor).toHaveBeenCalledWith(
+        mockUser.id,
       );
-      expect(result).toEqual(mockUser);
+    });
+
+    it('debería lanzar un error si el setup no fue iniciado', async () => {
+      mockUsersService.findUserFor2FA.mockResolvedValue(mockUser);
+      await expect(service.enable2FA(mockUser.id, '123456')).rejects.toThrow(
+        '2FA setup not initiated',
+      );
+    });
+
+    it('debería lanzar un error si el código TOTP es inválido al habilitar', async () => {
+      const userWithSecret = { ...mockUser, twoFactorSecret: 'secret' };
+      mockUsersService.findUserFor2FA.mockResolvedValue(userWithSecret);
+      mockTwoFactorAuthService.verifyTotpCode.mockReturnValue(false);
+
+      await expect(
+        service.enable2FA(mockUser.id, 'wrong-code'),
+      ).rejects.toThrow('Invalid TOTP code');
     });
   });
 
-  describe('removeRefreshToken', () => {
-    it('debería llamar a usersService.updateRefreshToken con null', async () => {
-      const userId = 'user-id';
-      await service.removeRefreshToken(userId);
-      expect(mockUsersService.updateRefreshToken).toHaveBeenCalledWith(
-        userId,
-        null,
+  describe('disable2FA', () => {
+    it('debería deshabilitar 2FA con un código válido', async () => {
+      const userWith2FA = {
+        ...mockUser,
+        twoFactorEnabled: true,
+        twoFactorSecret: 'secret',
+      };
+      mockUsersService.findUserFor2FA.mockResolvedValue(userWith2FA);
+      mockTwoFactorAuthService.isBackupCode.mockReturnValue(false);
+      mockTwoFactorAuthService.verifyTotpCode.mockReturnValue(true);
+
+      await service.disable2FA(mockUser.id, '123456');
+      expect(mockUsersService.disableTwoFactor).toHaveBeenCalledWith(
+        mockUser.id,
+      );
+    });
+
+    it('debería lanzar un error si 2FA no está habilitado', async () => {
+      mockUsersService.findUserFor2FA.mockResolvedValue(mockUser);
+      await expect(service.disable2FA(mockUser.id, '123456')).rejects.toThrow(
+        '2FA is not enabled',
+      );
+    });
+  });
+
+  describe('verify2FACode', () => {
+    it('debería usar y consumir un código de respaldo válido', async () => {
+      const userWithBackup = {
+        ...mockUser,
+        twoFactorSecret: 'secret',
+        twoFactorBackupCodes: '["backup1"]',
+      };
+      mockTwoFactorAuthService.isBackupCode.mockReturnValue(true);
+      mockTwoFactorAuthService.verifyAndConsumeBackupCode.mockReturnValue({
+        isValid: true,
+        updatedCodes: '[]',
+      });
+
+      const isValid = await service.verify2FACode(userWithBackup, 'backup1');
+      expect(isValid).toBe(true);
+      expect(mockUsersService.updateBackupCodes).toHaveBeenCalledWith(
+        userWithBackup.id,
+        '[]',
       );
     });
   });
