@@ -7,6 +7,7 @@ import {
 } from 'typeorm';
 import { UserRole } from './user-role.entity';
 import { Purchase } from 'src/modules/purchases/entities/purchase.entity';
+import { Event } from 'src/modules/events/entities/event.entity';
 
 @Entity('users')
 export class User {
@@ -47,8 +48,8 @@ export class User {
   @OneToMany(() => UserRole, (userRole) => userRole.user)
   userRoles: UserRole[];
 
-  // @OneToMany(() => Event, (event) => event.user)
-  // events: Event[];
+  @OneToMany(() => Event, (event) => event.organizer)
+  events: Event[];
 
   @OneToMany(() => Purchase, (purchase) => purchase.user)
   purchases: Purchase[];
