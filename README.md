@@ -273,7 +273,7 @@ La API utiliza **PostgreSQL** como sistema de gestión de base de datos relacion
 
 #### Modelo de Datos
 
-
+![Modelo de Datos](./docs/tickethub-datamodel.jpg)
 
 #### Seed de Datos
 
