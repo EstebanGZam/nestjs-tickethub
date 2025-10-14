@@ -6,6 +6,7 @@ import {
   HttpCode,
   HttpStatus,
   Param,
+  ParseUUIDPipe,
   Patch,
   Post,
   Query,
@@ -129,7 +130,7 @@ export class EventsController {
     description: 'User cannot access this event',
   })
   async findOne(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Req() req: { user: { id: string; permissions: string[] } },
   ): Promise<ResponseEventDto> {
     return this.eventsService.findOne(id, req.user);
@@ -159,7 +160,7 @@ export class EventsController {
     description: 'User cannot update this event',
   })
   async update(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateEventDto,
     @Req() req: { user: { id: string; permissions: string[] } },
   ): Promise<ResponseEventDto> {
@@ -193,7 +194,7 @@ export class EventsController {
     description: 'User cannot change status of this event',
   })
   async updateStatus(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() updateStatusDto: UpdateEventStatusDto,
     @Req() req: { user: { id: string; permissions: string[] } },
   ): Promise<ResponseEventDto> {
@@ -220,7 +221,7 @@ export class EventsController {
     description: 'User cannot delete this event',
   })
   async remove(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Req() req: { user: { id: string; permissions: string[] } },
   ): Promise<void> {
     await this.eventsService.remove(id, req.user);
@@ -246,7 +247,7 @@ export class EventsController {
     description: 'User cannot access this event',
   })
   async listTicketTypes(
-    @Param('eventId') eventId: string,
+    @Param('eventId', ParseUUIDPipe) eventId: string,
     @Req() req: { user: { id: string; permissions: string[] } },
   ): Promise<ResponseTicketTypeDto[]> {
     return this.eventsService.listTicketTypes(eventId, req.user);
@@ -277,7 +278,7 @@ export class EventsController {
     description: 'User cannot manage ticket types for this event',
   })
   async createTicketType(
-    @Param('eventId') eventId: string,
+    @Param('eventId', ParseUUIDPipe) eventId: string,
     @Body() dto: CreateTicketTypeDto,
     @Req() req: { user: { id: string; permissions: string[] } },
   ): Promise<ResponseTicketTypeDto> {
@@ -306,7 +307,7 @@ export class EventsController {
     description: 'User cannot update this ticket type',
   })
   async updateTicketType(
-    @Param('typeId') typeId: string,
+    @Param('typeId', ParseUUIDPipe) typeId: string,
     @Body() dto: UpdateTicketTypeDto,
     @Req() req: { user: { id: string; permissions: string[] } },
   ): Promise<ResponseTicketTypeDto> {
@@ -330,7 +331,7 @@ export class EventsController {
     description: 'User cannot delete this ticket type',
   })
   async deleteTicketType(
-    @Param('typeId') typeId: string,
+    @Param('typeId', ParseUUIDPipe) typeId: string,
     @Req() req: { user: { id: string; permissions: string[] } },
   ): Promise<void> {
     await this.eventsService.deleteTicketType(typeId, req.user);
@@ -359,7 +360,7 @@ export class EventsController {
     description: 'User cannot manage stock for this ticket type',
   })
   async decrementStock(
-    @Param('typeId') typeId: string,
+    @Param('typeId', ParseUUIDPipe) typeId: string,
     @Query('qty') qty = '1',
     @Req() req: { user: { id: string; permissions: string[] } },
   ): Promise<void> {

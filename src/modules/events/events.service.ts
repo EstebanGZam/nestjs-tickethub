@@ -203,7 +203,13 @@ export class EventsService {
   async remove(id: string, user: AuthUser): Promise<void> {
     const event = await this.eventRepository.findOne({
       where: { id },
-      relations: ['purchases', 'organizer'],
+      relations: [
+        'purchases',
+        'purchases.tickets',
+        'ticketTypes',
+        'ticketTypes.tickets',
+        'organizer',
+      ],
     });
 
     if (!event) {
@@ -227,6 +233,9 @@ export class EventsService {
       );
     }
 
+    // ADMIN can delete events with purchases
+    // We need to use cascade deletion through the entity
+    // The cascade: true in the Event entity should handle related deletions
     await this.eventRepository.remove(event);
   }
 
