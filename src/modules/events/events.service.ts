@@ -247,6 +247,20 @@ export class EventsService {
     // Check ownership or admin
     this.validateEventOwnership(event, user);
 
+    // Only ADMIN can approve events (set status to ACTIVE)
+    const isAdmin = user.permissions.includes(
+      PermissionEnum.VIEW_PENDING_EVENTS,
+    );
+    if (
+      updateStatusDto.status === EventStatus.ACTIVE &&
+      event.status !== EventStatus.ACTIVE &&
+      !isAdmin
+    ) {
+      throw new ForbiddenException(
+        'Only administrators can approve and activate events',
+      );
+    }
+
     // Validate status transition
     this.validateStatusTransition(event, updateStatusDto.status);
 
