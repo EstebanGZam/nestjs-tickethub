@@ -35,6 +35,10 @@ import { LoginWith2FADto } from './dtos/login-with-2fa.dto';
 import type { Request } from 'express';
 import { User } from '../users/entities/user.entity';
 
+interface RequestWithUser extends Request {
+  user: User;
+}
+
 /**
  * Controller for authentication, registration, JWT, and 2FA endpoints.
  *
@@ -212,8 +216,8 @@ export class AuthController {
   @UseGuards(JwtAuthGuard)
   @ApiOperation({ summary: 'Logout user (invalidate refresh token)' })
   @ApiResponse({ status: 200, description: 'User logged out successfully' })
-  async logout(@Req() req: Request): Promise<{ message: string }> {
-    const userId = (req.user as User).id;
+  async logout(@Req() req: RequestWithUser): Promise<{ message: string }> {
+    const userId = req.user.id;
     await this.authService.removeRefreshToken(userId);
     return { message: 'User logged out successfully' };
   }
