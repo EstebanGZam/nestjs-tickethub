@@ -18,14 +18,28 @@ type UserFor2FA = Pick<
   | 'twoFactorBackupCodes'
 >;
 
+/**
+ * Service responsible for authentication, registration, JWT management, and two-factor authentication (2FA).
+ *
+ * Handles user validation, login, registration, token issuance, and 2FA setup/verification.
+ */
 @Injectable()
 export class AuthService {
+  /**
+   * Injects dependencies for user management, JWT, and 2FA operations.
+   */
   constructor(
     private readonly usersService: UsersService,
     private readonly jwtService: JwtService,
     private readonly twoFactorAuthService: TwoFactorAuthService,
   ) {}
 
+  /**
+   * Validates user credentials (email and password).
+   * @param email - User's email address
+   * @param password - User's password
+   * @returns User object without passwordHash if valid, otherwise null
+   */
   async validateUser(
     email: string,
     password: string,
@@ -39,10 +53,22 @@ export class AuthService {
     return result;
   }
 
+  /**
+   * Registers a new user.
+   * @param registerDto - Registration data
+   * @returns Created user (response DTO)
+   */
   async register(registerDto: RegisterDto): Promise<ResponseUserDto> {
     return this.usersService.create(registerDto);
   }
 
+  /**
+   * Authenticates a user and issues JWT access/refresh tokens. Handles 2FA if enabled.
+   * @param user - User entity
+   * @param totpCode - Optional TOTP code for 2FA
+   * @returns Object with access_token, refresh_token, and requires2FA flag
+   * @throws BadRequestException if 2FA code is required or invalid
+   */
   async login(
     user: User,
     totpCode?: string,
@@ -87,16 +113,28 @@ export class AuthService {
     };
   }
 
+  /**
+   * Retrieves a user by email (with password hash).
+   * @param email - User's email address
+   * @returns User entity or null if not found
+   */
   async getUserByEmail(email: string): Promise<User | null> {
     return this.usersService.findUserWithPasswordByEmail(email);
   }
 
+  /**
+   * Removes the refresh token for a user (logout/revoke).
+   * @param userId - User's ID
+   */
   async removeRefreshToken(userId: string): Promise<void> {
     await this.usersService.updateRefreshToken(userId, null);
   }
 
   /**
-   * Setup 2FA for a user
+   * Sets up 2FA for a user, generating secret, QR code, and backup codes.
+   * @param userId - User's ID
+   * @returns Setup2FAResponseDto with secret, QR code URL, and backup codes
+   * @throws BadRequestException if 2FA is already enabled
    */
   async setup2FA(userId: string): Promise<Setup2FAResponseDto> {
     const user = await this.usersService.findUserFor2FA(userId);
@@ -127,7 +165,10 @@ export class AuthService {
   }
 
   /**
-   * Enable 2FA after verifying setup
+   * Enables 2FA for a user after verifying the TOTP code.
+   * @param userId - User's ID
+   * @param totpCode - TOTP code from authenticator app
+   * @throws BadRequestException if already enabled or code is invalid
    */
   async enable2FA(userId: string, totpCode: string): Promise<void> {
     const user = await this.usersService.findUserFor2FA(userId);
@@ -155,7 +196,10 @@ export class AuthService {
   }
 
   /**
-   * Disable 2FA
+   * Disables 2FA for a user after verifying the TOTP or backup code.
+   * @param userId - User's ID
+   * @param totpCode - TOTP or backup code
+   * @throws BadRequestException if not enabled or code is invalid
    */
   async disable2FA(userId: string, totpCode: string): Promise<void> {
     const user = await this.usersService.findUserFor2FA(userId);
@@ -173,14 +217,19 @@ export class AuthService {
   }
 
   /**
-   * Get user with only 2FA fields (for security)
+   * Retrieves a user with only 2FA-related fields (for security).
+   * @param userId - User's ID
+   * @returns UserFor2FA object
    */
   async getUserFor2FA(userId: string): Promise<UserFor2FA> {
     return this.usersService.findUserFor2FA(userId);
   }
 
   /**
-   * Verify 2FA code (TOTP or backup code)
+   * Verifies a 2FA code (TOTP or backup code) for a user.
+   * @param user - UserFor2FA object
+   * @param code - Code to verify
+   * @returns True if valid, false otherwise
    */
   async verify2FACode(user: UserFor2FA, code: string): Promise<boolean> {
     if (!user.twoFactorSecret) {

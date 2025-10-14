@@ -17,6 +17,7 @@ import {
   ApiBadRequestResponse,
   ApiNotFoundResponse,
   ApiConflictResponse,
+  ApiBody,
 } from '@nestjs/swagger';
 import { PermissionsService } from './permissions.service';
 import { CreatePermissionDto } from './dtos/create-permission.dto';
@@ -33,6 +34,11 @@ import { PermissionEnum } from 'src/modules/auth/enums/permissions.enum';
 export class PermissionsController {
   constructor(private readonly permissionsService: PermissionsService) {}
 
+  /**
+   * Creates a new permission.
+   * @param createPermissionDto DTO containing permission name and description.
+   * @returns The created permission as a response DTO.
+   */
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermission(PermissionEnum.MANAGE_PERMISSIONS)
   @Post()
@@ -45,6 +51,19 @@ export class PermissionsController {
   })
   @ApiBadRequestResponse({ description: 'Invalid input data' })
   @ApiConflictResponse({ description: 'Permission name already in use' })
+  @ApiBody({
+    type: CreatePermissionDto,
+    description: 'Permission creation payload',
+    examples: {
+      basic: {
+        summary: 'Basic example',
+        value: {
+          name: 'manage_users',
+          description: 'Allows management of user accounts',
+        },
+      },
+    },
+  })
   async create(
     @Body() createPermissionDto: CreatePermissionDto,
   ): Promise<ResponsePermissionDto> {
@@ -80,6 +99,12 @@ export class PermissionsController {
     return this.permissionsService.findOne(id);
   }
 
+  /**
+   * Updates an existing permission's name or description.
+   * @param id UUID of the permission to update.
+   * @param updatePermissionDto DTO with updated name or description.
+   * @returns The updated permission as a response DTO.
+   */
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermission(PermissionEnum.MANAGE_PERMISSIONS)
   @Patch(':id')
@@ -92,6 +117,19 @@ export class PermissionsController {
   @ApiBadRequestResponse({ description: 'Invalid input data' })
   @ApiNotFoundResponse({ description: 'Permission not found' })
   @ApiConflictResponse({ description: 'Permission name already in use' })
+  @ApiBody({
+    type: UpdatePermissionDto,
+    description: 'Permission update payload',
+    examples: {
+      update: {
+        summary: 'Update example',
+        value: {
+          name: 'manage_roles',
+          description: 'Allows management of roles',
+        },
+      },
+    },
+  })
   async update(
     @Param('id', new ParseUUIDPipe()) id: string,
     @Body() updatePermissionDto: UpdatePermissionDto,
