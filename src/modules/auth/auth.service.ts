@@ -1,4 +1,8 @@
-import { Injectable, BadRequestException } from '@nestjs/common';
+import {
+  Injectable,
+  BadRequestException,
+  NotFoundException, // <-- Added
+} from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { UsersService } from '../users/users.service';
 import * as bcrypt from 'bcrypt';
@@ -7,6 +11,12 @@ import { ResponseUserDto } from '../users/dtos/response-user.dto';
 import { User } from '../users/entities/user.entity';
 import { TwoFactorAuthService } from './services/two-factor-auth.service';
 import { Setup2FAResponseDto } from './dtos/setup-2fa-response.dto';
+// No es necesario importar UserMapper si no se usa
+// import { UserMapper } from '../users/mappers/user.mapper';
+import { plainToInstance } from 'class-transformer'; // <-- Added
+import { ProfileResponseDto } from './dtos/profile-response.dto'; // <-- Added
+import { ProfileRoleDto } from './dtos/profile-role.dto'; // <-- Added
+import { ProfilePermissionDto } from './dtos/profile-permission.dto'; // <-- Added
 
 // Type for user with only 2FA-related fields (more secure)
 type UserFor2FA = Pick<
@@ -32,7 +42,7 @@ export class AuthService {
     private readonly usersService: UsersService,
     private readonly jwtService: JwtService,
     private readonly twoFactorAuthService: TwoFactorAuthService,
-  ) {}
+  ) { }
 
   /**
    * Validates user credentials (email and password).
@@ -99,7 +109,7 @@ export class AuthService {
       roles: (user.userRoles || []).map((ur) => ur.role.name),
     };
     const accessToken = this.jwtService.sign(payload, {
-      expiresIn: '15m',
+      expiresIn: '15m', // <-- RECOMENDACIÓN: Bajar el tiempo de expiración
     });
     const refreshToken = this.jwtService.sign(
       { sub: user.id, email: user.email },
@@ -128,6 +138,55 @@ export class AuthService {
    */
   async removeRefreshToken(userId: string): Promise<void> {
     await this.usersService.updateRefreshToken(userId, null);
+  }
+
+  /**
+   * NEW (FULL) FUNCTION: Gets the fully hydrated user profile with all roles and permissions.
+   * This is for the new /me endpoint.
+   * @param userId - The ID of the authenticated user
+   * @returns The full profile DTO
+   */
+  async getFullUserProfile(userId: string): Promise<ProfileResponseDto> {
+    // 1. Fetch the user with ALL relations needed
+    const user = await this.usersService.findUserWithAllRelationsById(userId);
+
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+
+    // 2. Manually map the entities to our new DTOs
+    const roles =
+      user.userRoles?.map((userRole) => {
+        const permissions =
+          userRole.role.rolePermissions
+            ?.map((rolePerm) => {
+              // Ensure permission exists before mapping
+              if (rolePerm.permission) {
+                return plainToInstance(
+                  ProfilePermissionDto,
+                  rolePerm.permission,
+                  {
+                    excludeExtraneousValues: true,
+                  },
+                );
+              }
+              return null; // Handle case where permission might be null
+            })
+            .filter((p) => p !== null) || []; // Filter out any nulls
+
+        const roleDto = plainToInstance(ProfileRoleDto, userRole.role, {
+          excludeExtraneousValues: true,
+        });
+        roleDto.permissions = permissions as ProfilePermissionDto[];
+        return roleDto;
+      }) || [];
+
+    const profileDto = plainToInstance(ProfileResponseDto, user, {
+      excludeExtraneousValues: true,
+    });
+    profileDto.roles = roles;
+
+    return profileDto;
   }
 
   /**

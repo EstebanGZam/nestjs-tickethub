@@ -34,9 +34,18 @@ import { Setup2FAResponseDto } from './dtos/setup-2fa-response.dto';
 import { LoginWith2FADto } from './dtos/login-with-2fa.dto';
 import type { Request } from 'express';
 import { User } from '../users/entities/user.entity';
+import { ProfileResponseDto } from './dtos/profile-response.dto'; // <-- Added
 
 interface RequestWithUser extends Request {
   user: User;
+}
+
+// Helper Type for the authenticated user from JWT Strategy
+interface AuthenticatedUser {
+  id: string;
+  email: string;
+  roles: string[];
+  permissions: string[];
 }
 
 /**
@@ -50,7 +59,7 @@ export class AuthController {
   constructor(
     private readonly authService: AuthService,
     private readonly jwtService: JwtService,
-  ) {}
+  ) { }
 
   /**
    * Login with email and password. If 2FA is enabled, returns requires2FA flag.
@@ -214,8 +223,10 @@ export class AuthController {
 
   @Post('logout')
   @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth() // <-- Added for Swagger
   @ApiOperation({ summary: 'Logout user (invalidate refresh token)' })
   @ApiResponse({ status: 200, description: 'User logged out successfully' })
+  @ApiUnauthorizedResponse({ description: 'Unauthorized' }) // <-- Added for Swagger
   async logout(@Req() req: RequestWithUser): Promise<{ message: string }> {
     const userId = req.user.id;
     await this.authService.removeRefreshToken(userId);
@@ -283,6 +294,29 @@ export class AuthController {
     };
   }
 
+  /**
+   * NEW ENDPOINT
+   * Gets the full profile (with nested roles and permissions) of the currently authenticated user.
+   * This is the endpoint the frontend should use to populate the AuthStore.
+   */
+  @Get('me')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Get current user profile with full roles/permissions',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'User profile retrieved successfully',
+    type: ProfileResponseDto, // Use the new DTO
+  })
+  @ApiUnauthorizedResponse({ description: 'Unauthorized' })
+  async getFullProfile(
+    @UserDecorator() user: AuthenticatedUser,
+  ): Promise<ProfileResponseDto> {
+    return this.authService.getFullUserProfile(user.id);
+  }
+
   @Get('setup-2fa')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
@@ -292,7 +326,9 @@ export class AuthController {
     description: 'QR code and backup codes for 2FA setup',
     type: Setup2FAResponseDto,
   })
-  async setup2FA(@UserDecorator() user: User): Promise<Setup2FAResponseDto> {
+  async setup2FA(
+    @UserDecorator() user: AuthenticatedUser,
+  ): Promise<Setup2FAResponseDto> {
     return this.authService.setup2FA(user.id);
   }
 
@@ -332,7 +368,7 @@ export class AuthController {
   })
   @ApiBadRequestResponse({ description: 'Invalid TOTP code' })
   async enable2FA(
-    @UserDecorator() user: User,
+    @UserDecorator() user: AuthenticatedUser,
     @Body() enable2FADto: Enable2FADto,
   ): Promise<{ message: string }> {
     await this.authService.enable2FA(user.id, enable2FADto.totpCode);
@@ -379,7 +415,7 @@ export class AuthController {
   })
   @ApiBadRequestResponse({ description: 'Invalid TOTP code' })
   async disable2FA(
-    @UserDecorator() user: User,
+    @UserDecorator() user: AuthenticatedUser,
     @Body() verify2FADto: Verify2FADto,
   ): Promise<{ message: string }> {
     await this.authService.disable2FA(user.id, verify2FADto.code);
@@ -402,7 +438,7 @@ export class AuthController {
     },
   })
   async verify2FA(
-    @UserDecorator() user: User,
+    @UserDecorator() user: AuthenticatedUser,
     @Body() verify2FADto: Verify2FADto,
   ): Promise<{ isValid: boolean }> {
     const userFor2FA = await this.authService.getUserFor2FA(user.id);

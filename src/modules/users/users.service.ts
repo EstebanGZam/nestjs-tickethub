@@ -28,7 +28,7 @@ export class UsersService {
     private readonly roleRepo: Repository<Role>,
     @InjectRepository(UserRole)
     private readonly userRoleRepo: Repository<UserRole>,
-  ) {}
+  ) { }
 
   /**
    * Creates a new user with the provided data and assigns roles.
@@ -239,6 +239,25 @@ export class UsersService {
   async findUserWithPasswordByEmail(email: string): Promise<User | null> {
     return this.userRepo.findOne({
       where: { email },
+      relations: [
+        'userRoles',
+        'userRoles.role',
+        'userRoles.role.rolePermissions',
+        'userRoles.role.rolePermissions.permission',
+      ],
+    });
+  }
+
+  /**
+   * NUEVO MÉTODO
+   * Finds a user entity with full role and permission relationships by ID.
+   * Used for getting the full user profile.
+   * @param id - User unique identifier
+   * @returns Promise<User | null> - Complete user entity or null if not found
+   */
+  async findUserWithAllRelationsById(id: string): Promise<User | null> {
+    return this.userRepo.findOne({
+      where: { id },
       relations: [
         'userRoles',
         'userRoles.role',
