@@ -134,6 +134,12 @@ export class SeedService {
         description: 'Manage ticket types for events',
       },
 
+      // Ticket validation permissions
+      {
+        name: PermissionEnum.VALIDATE_TICKET,
+        description: 'Validate tickets at event entrance',
+      },
+
       // Venue permissions
       { name: PermissionEnum.VIEW_VENUES, description: 'View venues' },
       { name: PermissionEnum.CREATE_VENUE, description: 'Create venues' },
@@ -234,6 +240,14 @@ export class SeedService {
       }),
     );
 
+    // Create STAFF role
+    const staffRole = await this.roleRepository.save(
+      this.roleRepository.create({
+        name: 'STAFF',
+        description: 'Event staff - can validate tickets at event entrance',
+      }),
+    );
+
     // Assign ALL permissions to ADMIN
     this.logger.log('Assigning permissions to ADMINISTRATOR role...');
     for (const permission of permissions) {
@@ -254,6 +268,7 @@ export class SeedService {
       PermissionEnum.DELETE_EVENT,
       PermissionEnum.CHANGE_EVENT_STATUS,
       PermissionEnum.MANAGE_TICKET_TYPES,
+      PermissionEnum.VALIDATE_TICKET,
       PermissionEnum.VIEW_VENUES,
       PermissionEnum.VIEW_EVENT_CATEGORIES,
     ];
@@ -296,8 +311,29 @@ export class SeedService {
       }
     }
 
-    this.logger.log('Created 3 roles with permissions');
-    return [adminRole, organizerRole, buyerRole];
+    // Assign STAFF permissions
+    this.logger.log('Assigning permissions to STAFF role...');
+    const staffPermissions = [
+      PermissionEnum.VIEW_EVENTS,
+      PermissionEnum.VALIDATE_TICKET,
+    ];
+
+    for (const permName of staffPermissions) {
+      const permission = permissions.find(
+        (p) => p.name === (permName as string),
+      );
+      if (permission) {
+        await this.rolePermissionRepository.save(
+          this.rolePermissionRepository.create({
+            roleId: staffRole.id,
+            permissionId: permission.id,
+          }),
+        );
+      }
+    }
+
+    this.logger.log('Created 4 roles with permissions');
+    return [adminRole, organizerRole, buyerRole, staffRole];
   }
 
   private async seedUsers(roles: Role[]): Promise<User[]> {
@@ -306,6 +342,7 @@ export class SeedService {
     const adminRole = roles.find((r) => r.name === 'ADMINISTRATOR');
     const organizerRole = roles.find((r) => r.name === 'ORGANIZER');
     const buyerRole = roles.find((r) => r.name === 'BUYER');
+    const staffRole = roles.find((r) => r.name === 'STAFF');
 
     const hashedPassword = await bcrypt.hash('Password123!', 12);
 
@@ -357,6 +394,16 @@ export class SeedService {
       }),
     );
 
+    // Create STAFF user
+    const staff1 = await this.userRepository.save(
+      this.userRepository.create({
+        firstName: 'Pedro',
+        lastName: 'Validator',
+        email: 'staff@tickethub.com',
+        passwordHash: hashedPassword,
+      }),
+    );
+
     // Assign roles to users
     await this.userRoleRepository.save(
       this.userRoleRepository.create({
@@ -393,8 +440,17 @@ export class SeedService {
       }),
     );
 
-    this.logger.log('Created 5 users (1 admin, 2 organizers, 2 buyers)');
-    return [adminUser, organizer1, organizer2, buyer1, buyer2];
+    await this.userRoleRepository.save(
+      this.userRoleRepository.create({
+        userId: staff1.id,
+        roleId: staffRole!.id,
+      }),
+    );
+
+    this.logger.log(
+      'Created 6 users (1 admin, 2 organizers, 2 buyers, 1 staff)',
+    );
+    return [adminUser, organizer1, organizer2, buyer1, buyer2, staff1];
   }
 
   private async seedEventCategories(): Promise<EventCategory[]> {

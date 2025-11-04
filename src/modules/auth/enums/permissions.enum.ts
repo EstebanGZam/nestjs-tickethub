@@ -29,6 +29,10 @@ export enum PermissionEnum {
   /** Manage ticket types for events (ORGANIZER for own events, ADMIN for all) */
   MANAGE_TICKET_TYPES = 'MANAGE_TICKET_TYPES',
 
+  // ========== TICKET VALIDATION PERMISSIONS ==========
+  /** Validate tickets at event entrance (STAFF, ORGANIZER, ADMIN) */
+  VALIDATE_TICKET = 'VALIDATE_TICKET',
+
   // ========== VENUE PERMISSIONS ==========
   /** View venues (available to all authenticated users) */
   VIEW_VENUES = 'VIEW_VENUES',

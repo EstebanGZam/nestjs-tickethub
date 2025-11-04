@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { ScheduleModule } from '@nestjs/schedule';
 import { AuthModule } from './modules/auth/auth.module';
 import { UsersModule } from './modules/users/users.module';
 import { EventsModule } from './modules/events/events.module';
@@ -8,6 +9,8 @@ import { VenuesModule } from './modules/venues/venues.module';
 import { EventCategoriesModule } from './modules/event-categories/event-categories.module';
 import { TicketsModule } from './modules/tickets/tickets.module';
 import { PurchasesModule } from './modules/purchases/purchases.module';
+import { CartsModule } from './modules/carts/carts.module';
+import { PaymentsModule } from './modules/payments/payments.module';
 import { RolesModule } from './modules/roles/roles.module';
 import { PermissionsModule } from './modules/permissions/permissions.module';
 import { SeedModule } from './modules/seed/seed.module';
@@ -17,6 +20,7 @@ import { SeedModule } from './modules/seed/seed.module';
     ConfigModule.forRoot({
       isGlobal: true,
     }),
+    ScheduleModule.forRoot(),
     TypeOrmModule.forRootAsync({
       imports: [ConfigModule],
       useFactory: (configService: ConfigService) => {
@@ -52,6 +56,8 @@ import { SeedModule } from './modules/seed/seed.module';
     EventsModule,
     TicketsModule,
     PurchasesModule,
+    CartsModule,
+    PaymentsModule,
     RolesModule,
     PermissionsModule,
     SeedModule,
