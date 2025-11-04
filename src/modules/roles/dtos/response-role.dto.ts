@@ -1,5 +1,6 @@
-import { Exclude, Expose } from 'class-transformer';
+import { Exclude, Expose, Type } from 'class-transformer';
 import { ApiProperty } from '@nestjs/swagger';
+import { ResponsePermissionDto } from 'src/modules/permissions/dtos/response-permission.dto';
 
 /**
  * DTO for returning role data in API responses. Excludes sensitive fields.
@@ -38,13 +39,13 @@ export class ResponseRoleDto {
   description?: string;
 
   /**
-   * Array of permission UUIDs assigned to the role.
+   * Array of permission objects assigned to the role.
    */
   @ApiProperty({
-    description: 'Array of permission UUIDs assigned to the role.',
-    type: [String],
-    example: ['c1b2a3d4-5678-4e9f-8a2b-1234567890cd'],
+    description: 'Array of permission objects assigned to the role.',
+    type: [ResponsePermissionDto],
   })
   @Expose()
-  permissionIds: string[];
+  @Type(() => ResponsePermissionDto)
+  permissions: ResponsePermissionDto[];
 }

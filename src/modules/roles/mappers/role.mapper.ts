@@ -3,6 +3,7 @@ import { Role } from '../entities/role.entity';
 import { CreateRoleDto } from '../dtos/create-role.dto';
 import { UpdateRoleDto } from '../dtos/update-role.dto';
 import { ResponseRoleDto } from '../dtos/response-role.dto';
+import { PermissionMapper } from '../../permissions/mappers/permission.mapper';
 
 /**
  * Utility class for mapping between Role entities and DTOs.
@@ -31,14 +32,19 @@ export class RoleMapper {
    * @returns ResponseRoleDto with public role data.
    */
   static toResponseDto(role: Role): ResponseRoleDto {
+    // Mapea las entidades de permisos a sus DTOs de respuesta
+    const permissions =
+      role.rolePermissions?.map((rp) =>
+        PermissionMapper.toResponseDto(rp.permission),
+      ) || [];
+
     return plainToInstance(
       ResponseRoleDto,
       {
         id: role.id,
         name: role.name,
         description: role.description,
-        permissionIds:
-          role.rolePermissions?.map((rp) => rp.permission.id) || [],
+        permissions: permissions, // Se asigna el array de DTOs de permisos
       },
       { excludeExtraneousValues: true },
     );
