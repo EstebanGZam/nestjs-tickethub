@@ -3,7 +3,6 @@ import { User } from '../entities/user.entity';
 import { CreateUserDto } from '../dtos/create-user.dto';
 import { UpdateUserDto } from '../dtos/update-user.dto';
 import { ResponseUserDto } from '../dtos/response-user.dto';
-import { RoleMapper } from '../../roles/mappers/role.mapper';
 
 /**
  * Utility class for mapping between User entities and DTOs.
@@ -31,11 +30,6 @@ export class UserMapper {
    * @returns ResponseUserDto with public user data.
    */
   static toResponseDto(user: User): ResponseUserDto {
-    // Mapea las entidades de roles a sus DTOs de respuesta
-    const roles =
-      user.userRoles?.map((userRole) => RoleMapper.toResponseDto(userRole.role)) ||
-      [];
-
     return plainToInstance(
       ResponseUserDto,
       {
@@ -44,7 +38,7 @@ export class UserMapper {
         lastName: user.lastName,
         email: user.email,
         createdAt: user.createdAt,
-        roles: roles, // Se asigna el array de DTOs de roles
+        roleIds: user.userRoles?.map((userRole) => userRole.role.id) || [],
       },
       { excludeExtraneousValues: true },
     );
