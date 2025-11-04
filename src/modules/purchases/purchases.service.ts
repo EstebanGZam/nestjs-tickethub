@@ -134,6 +134,37 @@ export class PurchasesService {
   }
 
   /**
+   * Finds a specific purchase by ID for a given user.
+   * @param purchaseId - The ID of the purchase to retrieve.
+   * @param userId - The ID of the user who owns the purchase.
+   * @returns The purchase with its tickets.
+   * @throws NotFoundException if the purchase doesn't exist or doesn't belong to the user.
+   */
+  async findOne(
+    purchaseId: string,
+    userId: string,
+  ): Promise<ResponsePurchaseDto> {
+    const purchase = await this.purchaseRepo.findOne({
+      where: { id: purchaseId, user: { id: userId } },
+      relations: [
+        'event',
+        'event.category',
+        'event.venue',
+        'tickets',
+        'tickets.ticketType',
+      ],
+    });
+
+    if (!purchase) {
+      throw new NotFoundException(
+        `Purchase with ID ${purchaseId} not found or you don't have permission to view it.`,
+      );
+    }
+
+    return PurchaseMapper.toResponseDto(purchase);
+  }
+
+  /**
    * Generates a random 8-character uppercase hex string for a ticket
    */
   private generateTicketCode(): string {
