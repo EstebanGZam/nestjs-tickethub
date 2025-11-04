@@ -13,6 +13,11 @@ Este proyecto implementa una API REST completa para la gestión de eventos, bole
 
 ---
 
+## Reporte
+
+[Ver Reporte](./docs/REPORT.md)
+---
+
 ## 📋 Tabla de Contenidos
 
 1. [Descripción General](#-descripción-general)

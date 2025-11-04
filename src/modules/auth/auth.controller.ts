@@ -412,4 +412,32 @@ export class AuthController {
     );
     return { isValid };
   }
+
+  /**
+   * Get authenticated user profile
+   * @param user - Authenticated user from JWT
+   * @returns User profile with 2FA status
+   */
+  @Get('profile')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Get current user profile' })
+  @ApiResponse({
+    status: 200,
+    description: 'User profile retrieved successfully',
+    schema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', example: 'b1a7e8c2-1234-4cde-8f2a-1234567890ab' },
+        email: { type: 'string', example: 'user@example.com' },
+        firstName: { type: 'string', example: 'John' },
+        lastName: { type: 'string', example: 'Doe' },
+        twoFactorEnabled: { type: 'boolean', example: true },
+        createdAt: { type: 'string', example: '2025-01-01T00:00:00.000Z' },
+      },
+    },
+  })
+  async getProfile(@UserDecorator() user: User) {
+    return this.authService.getUserProfile(user.id);
+  }
 }
