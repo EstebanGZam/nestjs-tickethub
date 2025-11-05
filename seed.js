@@ -30,29 +30,28 @@ const roles = [
 ];
 
 const permissions = [
-  // ADMINISTRATOR
-  {
-    name: 'manage_users',
-    description: 'Gestionar usuarios',
-    role: 'ADMINISTRATOR',
-  },
-  {
-    name: 'manage_roles',
-    description: 'Gestionar roles',
-    role: 'ADMINISTRATOR',
-  },
-  {
-    name: 'manage_permissions',
-    description: 'Gestionar permisos',
-    role: 'ADMINISTRATOR',
-  },
-  // ORGANIZER
+  // --- ADMINISTRATOR ---
+  // Gestión general (opcional, si lo usas para acceso a la página principal de usuarios)
+  { name: 'manage_users', description: 'Gestionar usuarios (acceso general)', role: 'ADMINISTRATOR' },
+  // Permisos CRUD específicos requeridos por el frontend
+  { name: 'create_user', description: 'Crear nuevos usuarios', role: 'ADMINISTRATOR' },
+  { name: 'read_user', description: 'Ver detalles de usuarios', role: 'ADMINISTRATOR' },
+  { name: 'update_user', description: 'Editar usuarios existentes', role: 'ADMINISTRATOR' },
+  { name: 'delete_user', description: 'Eliminar usuarios', role: 'ADMINISTRATOR' },
+
+  // Otros módulos administrativos
+  { name: 'manage_roles', description: 'Gestionar roles', role: 'ADMINISTRATOR' },
+  { name: 'manage_permissions', description: 'Gestionar permisos', role: 'ADMINISTRATOR' },
+
+  // --- ORGANIZER ---
   { name: 'create_event', description: 'Crear evento', role: 'ORGANIZER' },
   { name: 'edit_event', description: 'Editar evento', role: 'ORGANIZER' },
   { name: 'delete_event', description: 'Eliminar evento', role: 'ORGANIZER' },
-  // BUYER
+  { name: 'view_my_events', description: 'Ver mis eventos', role: 'ORGANIZER' },
+
+  // --- BUYER ---
   { name: 'buy_ticket', description: 'Comprar boleto', role: 'BUYER' },
-  { name: 'view_purchases', description: 'Ver compras', role: 'BUYER' },
+  { name: 'view_purchases', description: 'Ver historial de compras', role: 'BUYER' },
   { name: 'rate_event', description: 'Calificar evento', role: 'BUYER' },
 ];
 
@@ -81,81 +80,79 @@ const users = [
 ];
 
 async function seed() {
-  await client.connect();
+  try {
+    await client.connect();
 
-  // Limpia tablas (opcional, solo para desarrollo)
-  console.log('🧹 Limpiando tablas...');
-  await client.query('DELETE FROM user_roles');
-  await client.query('DELETE FROM role_permissions');
-  await client.query('DELETE FROM permissions');
-  await client.query('DELETE FROM roles');
-  await client.query('DELETE FROM users');
+    // Limpia tablas (en orden inverso a las dependencias FK)
+    console.log('🧹 Limpiando tablas...');
+    // Asegúrate de que el orden respete tus FKs.
+    // Si tienes ON DELETE CASCADE configurado en la BD, algunas podrían omitirse,
+    // pero es más seguro hacerlo explícito.
+    await client.query('TRUNCATE TABLE user_roles CASCADE');
+    await client.query('TRUNCATE TABLE role_permissions CASCADE');
+    await client.query('TRUNCATE TABLE users CASCADE');
+    await client.query('TRUNCATE TABLE roles CASCADE');
+    await client.query('TRUNCATE TABLE permissions CASCADE');
 
-  // Crea roles
-  const roleIds = {};
-  console.log('🔨 Insertando roles...');
-  for (const role of roles) {
-    try {
+    // Crea roles
+    const roleIds = {};
+    console.log('🔨 Insertando roles...');
+    for (const role of roles) {
       const res = await client.query(
         'INSERT INTO roles (name, description) VALUES ($1, $2) RETURNING id',
-        [role.name, role.description],
+        [role.name, role.description]
       );
       roleIds[role.name] = res.rows[0].id;
-      console.log(`✅ Rol insertado: ${role.name} (ID: ${res.rows[0].id})`);
-    } catch (err) {
-      console.error(`❌ Error insertando rol ${role.name}:`, err.message);
+      console.log(`✅ Rol insertado: ${role.name}`);
     }
-  }
 
-  // Crea permisos y los asocia a roles
-  const permissionIds = {};
-  console.log('🔨 Insertando permisos...');
-  for (const perm of permissions) {
-    try {
+    // Crea permisos y los asocia a roles
+    console.log('🔨 Insertando permisos y asociándolos...');
+    for (const perm of permissions) {
+      // 1. Insertar permiso
       const res = await client.query(
         'INSERT INTO permissions (name, description) VALUES ($1, $2) RETURNING id',
-        [perm.name, perm.description],
+        [perm.name, perm.description]
       );
-      permissionIds[perm.name] = res.rows[0].id;
-      await client.query(
-        'INSERT INTO role_permissions (role_id, permission_id) VALUES ($1, $2)',
-        [roleIds[perm.role], res.rows[0].id],
-      );
-      console.log(
-        `✅ Permiso insertado: ${perm.name} (ID: ${res.rows[0].id}) para rol ${perm.role}`,
-      );
-    } catch (err) {
-      console.error(`❌ Error insertando permiso ${perm.name}:`, err.message);
-    }
-  }
+      const permId = res.rows[0].id;
 
-  // Crea usuarios y los asocia a roles
-  console.log('🔨 Insertando usuarios...');
-  for (const user of users) {
-    try {
+      // 2. Asociar al rol correspondiente
+      if (roleIds[perm.role]) {
+        await client.query(
+          'INSERT INTO role_permissions (role_id, permission_id) VALUES ($1, $2)',
+          [roleIds[perm.role], permId]
+        );
+        console.log(`✅ Permiso '${perm.name}' asignado a '${perm.role}'`);
+      } else {
+        console.warn(`⚠️ Rol '${perm.role}' no encontrado para permiso '${perm.name}'`);
+      }
+    }
+
+    // Crea usuarios y los asocia a roles
+    console.log('🔨 Insertando usuarios...');
+    for (const user of users) {
       const passwordHash = await bcrypt.hash(user.password, 10);
       const res = await client.query(
         'INSERT INTO users (first_name, last_name, email, password_hash) VALUES ($1, $2, $3, $4) RETURNING id',
-        [user.firstName, user.lastName, user.email, passwordHash],
+        [user.firstName, user.lastName, user.email, passwordHash]
       );
       const userId = res.rows[0].id;
-      await client.query(
-        'INSERT INTO user_roles (user_id, role_id) VALUES ($1, $2)',
-        [userId, roleIds[user.role]],
-      );
-      console.log(
-        `✅ Usuario insertado: ${user.email} (ID: ${userId}) con rol ${user.role}`,
-      );
-    } catch (err) {
-      console.error(`❌ Error insertando usuario ${user.email}:`, err.message);
-    }
-  }
 
-  await client.end();
-  console.log('✅ Seed completado correctamente');
+      if (roleIds[user.role]) {
+        await client.query(
+          'INSERT INTO user_roles (user_id, role_id) VALUES ($1, $2)',
+          [userId, roleIds[user.role]]
+        );
+        console.log(`✅ Usuario '${user.email}' creado con rol '${user.role}'`);
+      }
+    }
+
+    console.log('✅✅ SEED COMPLETADO EXITOSAMENTE ✅✅');
+  } catch (err) {
+    console.error('❌ Error durante el seed:', err);
+  } finally {
+    await client.end();
+  }
 }
 
-seed().catch((err) => {
-  console.error('Error en el seed:', err);
-  client.end();
-});
+seed();

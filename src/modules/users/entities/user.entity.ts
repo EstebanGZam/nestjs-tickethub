@@ -52,6 +52,13 @@ export class User {
   refreshTokenHash?: string | null;
 
   /**
+   * Indicates if the user account is blocked.
+   * Blocked users cannot log in to the system.
+   */
+  @Column({ name: 'is_blocked', default: false })
+  isBlocked: boolean;
+
+  /**
    * Indicates if two-factor authentication is enabled for the user.
    */
   @Column({ name: 'two_factor_enabled', default: false })

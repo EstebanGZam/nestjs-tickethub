@@ -1,5 +1,6 @@
-import { Exclude, Expose } from 'class-transformer';
+import { Exclude, Expose, Type } from 'class-transformer';
 import { ApiProperty } from '@nestjs/swagger';
+import { ResponseRoleDto } from '../../roles/dtos/response-role.dto';
 
 /**
  * DTO for returning user data in API responses. Excludes sensitive fields.
@@ -59,6 +60,16 @@ export class ResponseUserDto {
   createdAt: Date;
 
   /**
+   * Indicates if the user account is blocked.
+   */
+  @ApiProperty({
+    description: 'Indicates if the user account is blocked.',
+    example: false,
+  })
+  @Expose()
+  isBlocked: boolean;
+
+  /**
    * Array of role UUIDs assigned to the user.
    */
   @ApiProperty({
@@ -68,4 +79,17 @@ export class ResponseUserDto {
   })
   @Expose()
   roleIds: string[];
+
+  /**
+   * Array of roles with detailed information (id, name, description, permissions).
+   */
+  @ApiProperty({
+    description:
+      'Array of roles with detailed information (id, name, description, permissions).',
+    type: [ResponseRoleDto],
+    required: false,
+  })
+  @Expose()
+  @Type(() => ResponseRoleDto)
+  roles?: ResponseRoleDto[];
 }
