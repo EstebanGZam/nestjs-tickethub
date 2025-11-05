@@ -287,7 +287,7 @@ export class EventsController {
 
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermission(PermissionEnum.MANAGE_TICKET_TYPES)
-  @Patch('ticket-types/:typeId')
+  @Patch(':eventId/ticket-types/:typeId')
   @ApiOperation({
     summary: 'Update a ticket type',
     description:
@@ -307,6 +307,7 @@ export class EventsController {
     description: 'User cannot update this ticket type',
   })
   async updateTicketType(
+    @Param('eventId', ParseUUIDPipe) eventId: string,
     @Param('typeId', ParseUUIDPipe) typeId: string,
     @Body() dto: UpdateTicketTypeDto,
     @Req() req: { user: { id: string; permissions: string[] } },
@@ -316,7 +317,7 @@ export class EventsController {
 
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermission(PermissionEnum.MANAGE_TICKET_TYPES)
-  @Delete('ticket-types/:typeId')
+  @Delete(':eventId/ticket-types/:typeId')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({
     summary: 'Delete a ticket type',
@@ -331,6 +332,7 @@ export class EventsController {
     description: 'User cannot delete this ticket type',
   })
   async deleteTicketType(
+    @Param('eventId', ParseUUIDPipe) eventId: string,
     @Param('typeId', ParseUUIDPipe) typeId: string,
     @Req() req: { user: { id: string; permissions: string[] } },
   ): Promise<void> {
