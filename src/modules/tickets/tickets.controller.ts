@@ -30,9 +30,9 @@ export class TicketsController {
   @Post('validate/:ticketCode')
   @HttpCode(HttpStatus.OK)
   @UseGuards(JwtAuthGuard, PermissionsGuard)
-  @RequirePermission(PermissionEnum.MANAGE_TICKET_TYPES)
+  @RequirePermission(PermissionEnum.VALIDATE_TICKET)
   @ApiOperation({
-    summary: 'Validate a ticket by its code (ORGANIZER/ADMIN only)',
+    summary: 'Validate a ticket by its code (STAFF/ORGANIZER/ADMIN)',
   })
   @ApiResponse({
     status: 200,

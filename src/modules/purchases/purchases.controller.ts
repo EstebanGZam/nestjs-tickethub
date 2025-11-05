@@ -1,4 +1,12 @@
-import { Controller, Post, Body, Req, UseGuards, Get } from '@nestjs/common';
+import {
+  Controller,
+  Post,
+  Body,
+  Req,
+  UseGuards,
+  Get,
+  Param,
+} from '@nestjs/common';
 import {
   ApiTags,
   ApiOperation,
@@ -68,5 +76,25 @@ export class PurchasesController {
   findMyPurchases(@Req() req: RequestWithUser) {
     const userId = req.user.id;
     return this.purchasesService.findUserPurchases(userId);
+  }
+
+  @Get(':id')
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermission(PermissionEnum.VIEW_PURCHASES)
+  @ApiOperation({
+    summary: 'Get a specific purchase by ID (BUYER only)',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Purchase retrieved successfully.',
+    type: ResponsePurchaseDto,
+  })
+  @ApiUnauthorizedResponse({ description: 'Unauthorized.' })
+  @ApiNotFoundResponse({
+    description: 'Not Found - Purchase not found or access denied.',
+  })
+  findOne(@Param('id') purchaseId: string, @Req() req: RequestWithUser) {
+    const userId = req.user.id;
+    return this.purchasesService.findOne(purchaseId, userId);
   }
 }

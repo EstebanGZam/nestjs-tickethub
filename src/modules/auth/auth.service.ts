@@ -285,6 +285,32 @@ export class AuthService {
   }
 
   /**
+   * Get complete user profile for authenticated user
+   * @param userId - User's ID
+   * @returns Complete user profile with all necessary fields
+   */
+  async getUserProfile(userId: string): Promise<{
+    id: string;
+    email: string;
+    firstName: string;
+    lastName: string;
+    twoFactorEnabled: boolean;
+    createdAt: Date;
+  }> {
+    // Use existing method that returns full user entity
+    const user = await this.usersService.findUserEntityById(userId);
+
+    return {
+      id: user.id,
+      email: user.email,
+      firstName: user.firstName,
+      lastName: user.lastName,
+      twoFactorEnabled: user.twoFactorEnabled,
+      createdAt: user.createdAt,
+    };
+  }
+
+  /**
    * Verifies a 2FA code (TOTP or backup code) for a user.
    * @param user - UserFor2FA object
    * @param code - Code to verify

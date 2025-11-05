@@ -13,6 +13,11 @@ Este proyecto implementa una API REST completa para la gestión de eventos, bole
 
 ---
 
+## Reporte
+
+[Ver Reporte](./docs/REPORT.md)
+---
+
 ## 📋 Tabla de Contenidos
 
 1. [Descripción General](#-descripción-general)
@@ -36,6 +41,8 @@ TicketHub es una plataforma completa para la gestión de eventos y venta de bole
 - **Autorización basada en roles y permisos** (RBAC) con múltiples niveles de acceso
 - **Gestión completa de eventos** con estados (borrador, activo, cancelado, finalizado)
 - **Sistema de boletos** con códigos únicos y validación
+- **Carrito de compra** con expiración automática y gestión por evento
+- **Integración de pagos** con MercadoPago Checkout Pro y webhooks
 - **Gestión de compras** con control de inventario
 - **Administración de venues y categorías**
 - **API RESTful** completamente documentada con Swagger
@@ -117,6 +124,15 @@ DB_NAME=tickethub_nest
 JWT_SECRET=un_secreto_muy_seguro
 JWT_EXPIRES_IN=1d
 
+# MercadoPago - Payment Gateway
+MP_ACCESS_TOKEN=TEST-your-access-token
+MP_PUBLIC_KEY=TEST-your-public-key
+MP_CURRENCY_ID=COP
+
+# URLs for payment redirects and webhooks
+FRONTEND_URL=http://localhost:3001
+BACKEND_URL=http://localhost:3000
+
 # Swagger
 SWAGGER_ENABLED=true
 ```
@@ -170,10 +186,12 @@ npm run seed
 
 Esto creará:
 - Permisos básicos del sistema
-- Roles (Admin, Organizer, Buyer)
+- Roles (Admin, Organizer, Buyer, Staff)
 - Usuarios de prueba
 - Categorías y venues de ejemplo
 - Eventos de prueba
+
+**Nota:** Para probar pagos con MercadoPago, consulta la [Guía de Configuración de MercadoPago](./MERCADOPAGO_SETUP.md).
 
 ---
 
@@ -200,6 +218,8 @@ nestjs-nexus/
 │   │   ├── permissions/           # Gestión de permisos
 │   │   ├── events/                # Gestión de eventos y tipos de boletos
 │   │   ├── tickets/               # Gestión de boletos
+│   │   ├── carts/                 # Carrito de compra
+│   │   ├── payments/              # Integración MercadoPago
 │   │   ├── purchases/             # Gestión de compras
 │   │   ├── venues/                # Gestión de venues
 │   │   ├── event-categories/      # Categorías de eventos
@@ -448,7 +468,25 @@ Para probar endpoints protegidos:
 | Método | Endpoint | Descripción | Permisos |
 |--------|----------|-------------|----------|
 | GET | `/api/tickets/:ticketCode` | Obtener boleto | `tickets:read` |
-| POST | `/api/tickets/validate/:ticketCode` | Validar boleto | `tickets:validate` + ownership |
+| POST | `/api/tickets/validate/:ticketCode` | Validar boleto | `VALIDATE_TICKET` (STAFF/ORGANIZER/ADMIN) |
+
+#### Carts
+
+| Método | Endpoint | Descripción | Permisos |
+|--------|----------|-------------|----------|
+| POST | `/api/carts/items` | Añadir ítem al carrito | Autenticado |
+| GET | `/api/carts` | Ver mis carritos activos | Autenticado |
+| PATCH | `/api/carts/items/:id` | Actualizar cantidad de ítem | Autenticado |
+| DELETE | `/api/carts/items/:id` | Remover ítem del carrito | Autenticado |
+| DELETE | `/api/carts/:id` | Vaciar carrito completo | Autenticado |
+| POST | `/api/carts/:id/checkout` | Checkout directo (sin pago) | Autenticado |
+| POST | `/api/carts/:id/checkout/mercadopago` | Crear preferencia de pago | Autenticado |
+
+#### Payments (Webhooks)
+
+| Método | Endpoint | Descripción | Permisos |
+|--------|----------|-------------|----------|
+| POST | `/api/webhooks/mercadopago` | Webhook de MercadoPago | Público (firmado por MP) |
 
 #### Purchases
 
