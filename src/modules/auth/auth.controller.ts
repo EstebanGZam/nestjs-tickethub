@@ -59,7 +59,7 @@ export class AuthController {
   constructor(
     private readonly authService: AuthService,
     private readonly jwtService: JwtService,
-  ) { }
+  ) {}
 
   /**
    * Login with email and password. If 2FA is enabled, returns requires2FA flag.

@@ -86,7 +86,7 @@ export class RolesService {
    * Updates an existing role's name and/or permissions.
    * Throws NotFoundException if the role does not exist.
    * Throws ConflictException if the new name is already in use.
-   * Throws BadRequestException if any permission does not exist.
+   * Throws BadRequestException if any permission does not exist or if the role is generic.
    * @param id - The UUID of the role to update.
    * @param updateRoleDto - DTO with updated name and/or permission IDs.
    * @returns The updated role as a response DTO.
@@ -96,6 +96,14 @@ export class RolesService {
     updateRoleDto: UpdateRoleDto,
   ): Promise<ResponseRoleDto> {
     const role = await this.findEntityById(id);
+
+    // Prevent updating generic (system) roles
+    if (role.isGeneric) {
+      throw new BadRequestException(
+        `The role ${role.name} is a system role and cannot be modified`,
+      );
+    }
+
     if (updateRoleDto.name && updateRoleDto.name !== role.name) {
       await this.validateNameNotExists(updateRoleDto.name);
     }
@@ -123,11 +131,19 @@ export class RolesService {
   /**
    * Deletes a role by its ID.
    * Throws NotFoundException if the role does not exist.
+   * Throws BadRequestException if the role is generic (system role).
    * Throws ConflictException if the role is assigned to any users.
    * @param id - The UUID of the role to delete.
    */
   async remove(id: string): Promise<void> {
     const role = await this.findEntityById(id);
+
+    // Prevent deleting generic (system) roles
+    if (role.isGeneric) {
+      throw new BadRequestException(
+        `The role ${role.name} is a system role and cannot be deleted`,
+      );
+    }
 
     const userCount = await this.userRoleRepo.count({
       where: { roleId: id },

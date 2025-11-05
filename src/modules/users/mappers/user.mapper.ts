@@ -4,6 +4,7 @@ import { CreateUserDto } from '../dtos/create-user.dto';
 import { UpdateUserDto } from '../dtos/update-user.dto';
 import { ResponseUserDto } from '../dtos/response-user.dto';
 import { ResponseRoleDto } from '../../roles/dtos/response-role.dto';
+import { RolePermission } from '../../roles/entities/role-permission.entity';
 
 /**
  * Utilidades de mapeo entre entidades User y DTOs.
@@ -30,36 +31,32 @@ export class UserMapper {
     const roleIds =
       user.userRoles?.map((ur) => ur.role?.id).filter(Boolean) ?? [];
 
-    const roles: ResponseRoleDto[] =
-      (user.userRoles ?? [])
-        .map((ur) => {
-          const role = ur.role;
-          if (!role) return null;
+    const roles: ResponseRoleDto[] = (user.userRoles ?? [])
+      .map((ur) => {
+        const role = ur.role;
+        if (!role) return null;
 
-          // Intenta extraer los ids de permisos si fueron cargados
-          // role.rolePermissions?.permission.id  o  role.rolePermissions?.permissionId
-          const permissionIds =
-            role.rolePermissions?.map(
-              // soporta ambas formas según tu entidad intermedia
-              (rp: any) =>
-                rp.permissionId ??
-                rp.permission?.id ??
-                undefined,
-            )
-              .filter(Boolean) ?? [];
+        // Intenta extraer los ids de permisos si fueron cargados
+        // role.rolePermissions?.permission.id  o  role.rolePermissions?.permissionId
+        const permissionIds =
+          role.rolePermissions
+            ?.map((rp: RolePermission) => {
+              return rp.permissionId ?? rp.permission?.id ?? undefined;
+            })
+            .filter((id): id is string => Boolean(id)) ?? [];
 
-          return plainToInstance(
-            ResponseRoleDto,
-            {
-              id: role.id,
-              name: role.name,
-              description: role.description ?? undefined,
-              permissionIds,
-            },
-            { excludeExtraneousValues: true },
-          );
-        })
-        .filter(Boolean) as ResponseRoleDto[];
+        return plainToInstance(
+          ResponseRoleDto,
+          {
+            id: role.id,
+            name: role.name,
+            description: role.description ?? undefined,
+            permissionIds,
+          },
+          { excludeExtraneousValues: true },
+        );
+      })
+      .filter(Boolean) as ResponseRoleDto[];
 
     return plainToInstance(
       ResponseUserDto,
@@ -69,6 +66,7 @@ export class UserMapper {
         lastName: user.lastName,
         email: user.email,
         createdAt: user.createdAt,
+        isBlocked: user.isBlocked ?? false,
         roleIds,
         roles, // asegúrate de tener @Expose() en ResponseUserDto.roles
       },

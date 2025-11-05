@@ -7,24 +7,24 @@ import { ProfileRoleDto } from './profile-role.dto';
  */
 @Exclude()
 export class ProfileResponseDto {
-    @ApiProperty({ example: 'd1e2f3a4-5678-4e9f-8a2b-1234567890ef' })
-    @Expose()
-    id: string;
+  @ApiProperty({ example: 'd1e2f3a4-5678-4e9f-8a2b-1234567890ef' })
+  @Expose()
+  id: string;
 
-    @ApiProperty({ example: 'John' })
-    @Expose()
-    firstName: string;
+  @ApiProperty({ example: 'John' })
+  @Expose()
+  firstName: string;
 
-    @ApiProperty({ example: 'Doe' })
-    @Expose()
-    lastName: string;
+  @ApiProperty({ example: 'Doe' })
+  @Expose()
+  lastName: string;
 
-    @ApiProperty({ example: 'john.doe@example.com' })
-    @Expose()
-    email: string;
+  @ApiProperty({ example: 'john.doe@example.com' })
+  @Expose()
+  email: string;
 
-    @ApiProperty({ type: [ProfileRoleDto] })
-    @Expose()
-    @Type(() => ProfileRoleDto)
-    roles: ProfileRoleDto[];
+  @ApiProperty({ type: [ProfileRoleDto] })
+  @Expose()
+  @Type(() => ProfileRoleDto)
+  roles: ProfileRoleDto[];
 }

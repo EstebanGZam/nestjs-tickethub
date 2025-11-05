@@ -26,6 +26,13 @@ export class Role {
   description: string;
 
   /**
+   * Indicates if the role is a generic system role that cannot be modified or deleted.
+   * Generic roles are created during application initialization and are critical for system functionality.
+   */
+  @Column({ name: 'is_generic', default: false })
+  isGeneric: boolean;
+
+  /**
    * List of user-role relationships for this role.
    */
   @OneToMany(() => UserRole, (userRole) => userRole.role)

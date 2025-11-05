@@ -108,6 +108,29 @@ export class PaymentsService {
       pending: `${frontendUrl}/payment/pending`,
     };
 
+    // Check if we're in test mode (always use test payer in development)
+    const nodeEnv = this.configService.get<string>('NODE_ENV', 'development');
+    const accessToken = this.configService.get<string>('MP_ACCESS_TOKEN', '');
+    const isTestMode = nodeEnv !== 'production';
+
+    // In test mode, use generic payer info to avoid mixing test and real data
+    // In production, use actual user data
+    const payerInfo = isTestMode
+      ? {
+          email: 'TESTUSER7720087096350258300@testuser.com',
+          name: 'TESTUSER7720087096350258300',
+          surname: 'TESTUSER7720087096350258300',
+        }
+      : {
+          email: cart.user.email,
+          name: cart.user.firstName,
+          surname: cart.user.lastName,
+        };
+
+    this.logger.debug(
+      `Using ${isTestMode ? 'TEST' : 'PRODUCTION'} mode for payment preference`,
+    );
+
     // Prepare preference data
     const preferenceData = {
       items,
@@ -115,11 +138,7 @@ export class PaymentsService {
       auto_return: 'approved' as const,
       notification_url: `${backendUrl}/api/webhooks/mercadopago`,
       external_reference: cart.id,
-      payer: {
-        email: cart.user.email,
-        name: cart.user.firstName,
-        surname: cart.user.lastName,
-      },
+      payer: payerInfo,
       metadata: {
         cart_id: cart.id,
         user_id: userId,
@@ -132,10 +151,23 @@ export class PaymentsService {
       expiration_date_to: new Date(Date.now() + 30 * 60 * 1000).toISOString(), // 30 minutes
     };
 
+    this.logger.log('Creating MercadoPago preference with data:');
+    this.logger.log(`- Items: ${items.length}`);
+    this.logger.log(`- Payer email: ${payerInfo.email}`);
+    this.logger.log(`- Payer name: ${payerInfo.name}`);
+    this.logger.log(`- Cart ID: ${cart.id}`);
+    this.logger.log(
+      `- Access Token prefix: ${accessToken.substring(0, 15)}...`,
+    );
+
     try {
       const response = await this.preferenceClient.create({
         body: preferenceData,
       });
+
+      this.logger.log(`Preference created successfully: ${response.id}`);
+      this.logger.log(`- Init Point: ${response.init_point}`);
+      this.logger.log(`- Sandbox Init Point: ${response.sandbox_init_point}`);
 
       this.logger.log(`Preference created: ${response.id} for cart ${cart.id}`);
 

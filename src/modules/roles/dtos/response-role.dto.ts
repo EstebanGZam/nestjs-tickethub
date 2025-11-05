@@ -38,6 +38,17 @@ export class ResponseRoleDto {
   description?: string;
 
   /**
+   * Indica si el rol es un rol de sistema que no puede ser modificado o eliminado.
+   */
+  @ApiProperty({
+    description:
+      'Indicates if the role is a system role that cannot be modified or deleted.',
+    example: false,
+  })
+  @Expose()
+  isGeneric: boolean;
+
+  /**
    * Arreglo de UUIDs de permisos asignados al rol.
    * Nota: Es opcional poblar este arreglo si no cargas la relación en la consulta.
    */

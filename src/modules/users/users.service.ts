@@ -28,7 +28,7 @@ export class UsersService {
     private readonly roleRepo: Repository<Role>,
     @InjectRepository(UserRole)
     private readonly userRoleRepo: Repository<UserRole>,
-  ) { }
+  ) {}
 
   /**
    * Creates a new user with the provided data and assigns roles.
@@ -198,6 +198,30 @@ export class UsersService {
       twoFactorSecret: null,
       twoFactorBackupCodes: null,
     });
+  }
+
+  /**
+   * Blocks a user, preventing them from logging into the system.
+   * @param id - User unique identifier
+   * @throws NotFoundException - If user doesn't exist
+   */
+  async blockUser(id: string): Promise<ResponseUserDto> {
+    const user = await this.findEntityById(id);
+    user.isBlocked = true;
+    await this.userRepo.save(user);
+    return UserMapper.toResponseDto(user);
+  }
+
+  /**
+   * Unblocks a user, allowing them to log into the system again.
+   * @param id - User unique identifier
+   * @throws NotFoundException - If user doesn't exist
+   */
+  async unblockUser(id: string): Promise<ResponseUserDto> {
+    const user = await this.findEntityById(id);
+    user.isBlocked = false;
+    await this.userRepo.save(user);
+    return UserMapper.toResponseDto(user);
   }
 
   /**

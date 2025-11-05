@@ -2,14 +2,13 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { PurchasesService } from './purchases.service';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
-import { Purchase, PurchaseStatus } from './entities/purchase.entity';
+import { Purchase } from './entities/purchase.entity';
 import { Event } from '../events/entities/event.entity';
 import { TicketType } from '../events/entities/ticket-type.entity';
 import { User } from '../users/entities/user.entity';
 import { EventStatus } from '../events/enums/event-status.enum';
 import { CreatePurchaseDto } from './dto/create-purchase.dto';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
-import { ResponsePurchaseDto } from './dto/response-purchase.dto';
 
 // Mocks for repositories
 const mockPurchaseRepo = {

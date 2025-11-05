@@ -1,7 +1,8 @@
 import {
   Injectable,
   BadRequestException,
-  NotFoundException, // <-- Added
+  NotFoundException,
+  ForbiddenException, // <-- Added for blocked users
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { UsersService } from '../users/users.service';
@@ -42,7 +43,7 @@ export class AuthService {
     private readonly usersService: UsersService,
     private readonly jwtService: JwtService,
     private readonly twoFactorAuthService: TwoFactorAuthService,
-  ) { }
+  ) {}
 
   /**
    * Validates user credentials (email and password).
@@ -87,6 +88,13 @@ export class AuthService {
     refresh_token: string;
     requires2FA?: boolean;
   }> {
+    // Check if user is blocked
+    if (user.isBlocked) {
+      throw new ForbiddenException(
+        'Your account has been blocked. For more information and to request unblocking, please contact the system administrator at admin@email.com',
+      );
+    }
+
     // Check if user has 2FA enabled
     if (user.twoFactorEnabled) {
       if (!totpCode) {
@@ -177,7 +185,7 @@ export class AuthService {
         const roleDto = plainToInstance(ProfileRoleDto, userRole.role, {
           excludeExtraneousValues: true,
         });
-        roleDto.permissions = permissions as ProfilePermissionDto[];
+        roleDto.permissions = permissions;
         return roleDto;
       }) || [];
 
