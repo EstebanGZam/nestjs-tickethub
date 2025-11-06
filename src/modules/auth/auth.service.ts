@@ -8,7 +8,6 @@ import { JwtService } from '@nestjs/jwt';
 import { UsersService } from '../users/users.service';
 import * as bcrypt from 'bcrypt';
 import { RegisterDto } from './dtos/register.dto';
-import { ResponseUserDto } from '../users/dtos/response-user.dto';
 import { User } from '../users/entities/user.entity';
 import { TwoFactorAuthService } from './services/two-factor-auth.service';
 import { Setup2FAResponseDto } from './dtos/setup-2fa-response.dto';
@@ -65,12 +64,23 @@ export class AuthService {
   }
 
   /**
-   * Registers a new user.
+   * Registers a new user and automatically logs them in.
    * @param registerDto - Registration data
-   * @returns Created user (response DTO)
+   * @returns JWT tokens for the newly created user
    */
-  async register(registerDto: RegisterDto): Promise<ResponseUserDto> {
-    return this.usersService.create(registerDto);
+  async register(
+    registerDto: RegisterDto,
+  ): Promise<{ access_token: string; refresh_token: string }> {
+    // Create the user
+    const createdUser = await this.usersService.create(registerDto);
+
+    // Fetch the full user entity with relations for login
+    const userEntity = await this.usersService.findUserEntityById(
+      createdUser.id,
+    );
+
+    // Automatically log the user in and return tokens
+    return this.login(userEntity);
   }
 
   /**

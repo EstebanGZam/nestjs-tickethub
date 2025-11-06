@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { PERMISSIONS_KEY } from '../decorators/permissions.decorator';
+import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
 import { PermissionEnum } from '../enums/permissions.enum';
 
 /**
@@ -17,6 +18,17 @@ export class PermissionsGuard implements CanActivate {
   constructor(private readonly reflector: Reflector) {}
 
   canActivate(context: ExecutionContext): boolean {
+    // Check if route is public
+    const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
+
+    // If route is public, skip permission check
+    if (isPublic) {
+      return true;
+    }
+
     // Get required permissions from decorator metadata
     const requiredPermissions = this.reflector.getAllAndOverride<
       PermissionEnum[]

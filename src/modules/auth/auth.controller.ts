@@ -25,7 +25,6 @@ import { JwtService } from '@nestjs/jwt';
 import { AuthService } from './auth.service';
 import { LoginDto } from './dtos/login.dto';
 import { RegisterDto } from './dtos/register.dto';
-import { ResponseUserDto } from '../users/dtos/response-user.dto';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { User as UserDecorator } from './decorators/user.decorator';
 import { Enable2FADto } from './dtos/enable-2fa.dto';
@@ -136,13 +135,14 @@ export class AuthController {
   }
 
   /**
-   * Register a new user. All fields are required unless otherwise specified.
+   * Register a new user and automatically log them in.
+   * All fields are required unless otherwise specified.
    * @param registerDto - Registration data
-   * @returns The created user (without sensitive fields)
+   * @returns JWT tokens for the newly registered user
    */
   @Post('register')
   @HttpCode(HttpStatus.CREATED)
-  @ApiOperation({ summary: 'Register a new user' })
+  @ApiOperation({ summary: 'Register a new user and receive JWT tokens' })
   @ApiBody({
     type: RegisterDto,
     description: 'User registration data',
@@ -170,12 +170,20 @@ export class AuthController {
   })
   @ApiResponse({
     status: 201,
-    description: 'User registered',
-    type: ResponseUserDto,
+    description: 'User registered successfully and logged in',
+    schema: {
+      type: 'object',
+      properties: {
+        access_token: { type: 'string', example: 'jwt.token.here' },
+        refresh_token: { type: 'string', example: 'refresh.token.here' },
+      },
+    },
   })
   @ApiBadRequestResponse({ description: 'Invalid input data' })
   @ApiConflictResponse({ description: 'Email already in use' })
-  async register(@Body() registerDto: RegisterDto): Promise<ResponseUserDto> {
+  async register(
+    @Body() registerDto: RegisterDto,
+  ): Promise<{ access_token: string; refresh_token: string }> {
     return this.authService.register(registerDto);
   }
 

@@ -35,6 +35,7 @@ import { EventStatisticsDto } from './dto/event-statistics.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../auth/guards/permissions.guard';
 import { RequirePermission } from '../auth/decorators/permissions.decorator';
+import { Public } from '../auth/decorators/public.decorator';
 import { PermissionEnum } from '../auth/enums/permissions.enum';
 import { QueryEventsDto } from './dto/query-events.dto';
 
@@ -84,14 +85,18 @@ export class EventsController {
     return this.eventsService.create(dto, req.user.id);
   }
 
+  @Public()
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermission(PermissionEnum.VIEW_EVENTS)
   @Get()
   @ApiOperation({
     summary: 'List and filter events with pagination',
     description:
-      'Retrieves events with optional filters and pagination. ' +
-      'Access is role-based: BUYERs see approved events, ORGANIZERs see their own, ADMINs see all. ' +
+      'Retrieves events based on user role: ' +
+      'PUBLIC (not authenticated) sees only ACTIVE events. ' +
+      'BUYER/authenticated users see only approved events. ' +
+      'ORGANIZER sees only their own events. ' +
+      'ADMIN sees all events. ' +
       'Results are ordered by event date (ascending).',
   })
   @ApiResponse({
@@ -103,12 +108,13 @@ export class EventsController {
     description: 'User does not have VIEW_EVENTS permission',
   })
   async findAll(
-    @Req() req: { user: { id: string; permissions: string[] } },
+    @Req() req: { user?: { id: string; permissions: string[] } },
     @Query() query: QueryEventsDto,
   ): Promise<ResponseEventDto[]> {
     return this.eventsService.findAll(req.user, query);
   }
 
+  @Public()
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermission(PermissionEnum.VIEW_EVENTS)
   @Get(':id')
@@ -116,6 +122,7 @@ export class EventsController {
     summary: 'Get an event by its ID',
     description:
       'Retrieves a single event. Access rules: ' +
+      'PUBLIC (not authenticated) sees only ACTIVE events. ' +
       'BUYER sees only approved events. ' +
       'ORGANIZER sees only their own events. ' +
       'ADMIN sees all events.',
@@ -131,7 +138,7 @@ export class EventsController {
   })
   async findOne(
     @Param('id', ParseUUIDPipe) id: string,
-    @Req() req: { user: { id: string; permissions: string[] } },
+    @Req() req: { user?: { id: string; permissions: string[] } },
   ): Promise<ResponseEventDto> {
     return this.eventsService.findOne(id, req.user);
   }
@@ -256,6 +263,7 @@ export class EventsController {
   }
 
   // ---- Ticket Types ----
+  @Public()
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermission(PermissionEnum.VIEW_EVENTS)
   @Get(':eventId/ticket-types')
@@ -263,6 +271,7 @@ export class EventsController {
     summary: 'List ticket types for a specific event',
     description:
       'Retrieves all ticket types (VIP, General, etc.) configured for an event. ' +
+      'PUBLIC (not authenticated) can see ticket types only for ACTIVE events. ' +
       'Results are ordered by price (ascending).',
   })
   @ApiResponse({
@@ -276,7 +285,7 @@ export class EventsController {
   })
   async listTicketTypes(
     @Param('eventId', ParseUUIDPipe) eventId: string,
-    @Req() req: { user: { id: string; permissions: string[] } },
+    @Req() req: { user?: { id: string; permissions: string[] } },
   ): Promise<ResponseTicketTypeDto[]> {
     return this.eventsService.listTicketTypes(eventId, req.user);
   }

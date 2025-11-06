@@ -101,14 +101,10 @@ export class EventsService {
   }
 
   async findAll(
-    user: AuthUser,
+    user: AuthUser | undefined,
     query: QueryEventsDto,
   ): Promise<ResponseEventDto[]> {
     const { page = 1, limit = 10 } = query;
-    const isAdmin = user.permissions.includes(
-      PermissionEnum.VIEW_PENDING_EVENTS,
-    );
-    const isOrganizer = user.permissions.includes(PermissionEnum.CREATE_EVENT);
 
     const qb = this.eventRepository
       .createQueryBuilder('event')
@@ -118,13 +114,25 @@ export class EventsService {
       .leftJoinAndSelect('event.organizer', 'organizer');
 
     // Role-based access control
-    if (isOrganizer && !isAdmin) {
-      qb.andWhere('event.organizerId = :userId', { userId: user.id });
-    } else if (!isAdmin) {
-      // Regular users/buyers only see active events
-      qb.andWhere('event.status IN (:...statuses)', {
-        statuses: [EventStatus.ACTIVE, EventStatus.IN_PROGRESS],
-      });
+    if (!user) {
+      // Public access: only active events
+      qb.where('event.status = :status', { status: EventStatus.ACTIVE });
+    } else {
+      const isAdmin = user.permissions.includes(
+        PermissionEnum.VIEW_PENDING_EVENTS,
+      );
+      const isOrganizer = user.permissions.includes(PermissionEnum.CREATE_EVENT);
+
+      if (isOrganizer && !isAdmin) {
+        // Organizer sees their own events
+        qb.where('event.organizerId = :userId', { userId: user.id });
+      } else if (!isAdmin) {
+        // Regular users/buyers only see active and in-progress events
+        qb.where('event.status IN (:...statuses)', {
+          statuses: [EventStatus.ACTIVE, EventStatus.IN_PROGRESS],
+        });
+      }
+      // Admin sees all events, so no initial where clause is added
     }
 
     // Apply filters from query DTO
@@ -175,7 +183,7 @@ export class EventsService {
     return EventMapper.toResponseDtoList(events);
   }
 
-  async findOne(id: string, user: AuthUser): Promise<ResponseEventDto> {
+  async findOne(id: string, user?: AuthUser): Promise<ResponseEventDto> {
     const event = await this.eventRepository.findOne({
       where: { id },
       relations: ['category', 'venue', 'ticketTypes', 'organizer'],
@@ -185,7 +193,15 @@ export class EventsService {
       throw new NotFoundException(`Event with ID ${id} not found`);
     }
 
-    // Check access permissions
+    // If no user (public access), only allow ACTIVE events
+    if (!user) {
+      if (event.status !== EventStatus.ACTIVE) {
+        throw new NotFoundException(`Event with ID ${id} not found`);
+      }
+      return EventMapper.toResponseDto(event);
+    }
+
+    // Check access permissions for authenticated users
     this.validateEventAccess(event, user);
 
     return EventMapper.toResponseDto(event);
@@ -485,7 +501,7 @@ export class EventsService {
 
   async listTicketTypes(
     eventId: string,
-    user: AuthUser,
+    user?: AuthUser,
   ): Promise<ResponseTicketTypeDto[]> {
     // Verify event exists
     const event = await this.eventRepository.findOne({
@@ -497,8 +513,15 @@ export class EventsService {
       throw new NotFoundException(`Event with ID ${eventId} not found`);
     }
 
-    // Check access permissions
-    this.validateEventAccess(event, user);
+    // If no user (public access), only allow ACTIVE events
+    if (!user) {
+      if (event.status !== EventStatus.ACTIVE) {
+        throw new NotFoundException(`Event with ID ${eventId} not found`);
+      }
+    } else {
+      // Check access permissions for authenticated users
+      this.validateEventAccess(event, user);
+    }
 
     const ticketTypes = await this.ticketTypeRepository.find({
       where: { event: { id: eventId } },
