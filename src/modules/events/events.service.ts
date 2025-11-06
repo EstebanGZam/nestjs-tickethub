@@ -99,13 +99,29 @@ export class EventsService {
     return EventMapper.toResponseDto(eventWithRelations!);
   }
 
-  async findAll(user: AuthUser): Promise<ResponseEventDto[]> {
+  async findAll(user?: AuthUser): Promise<ResponseEventDto[]> {
+    let events: Event[];
+
+    // If no user (public access), only show ACTIVE events
+    if (!user) {
+      events = await this.eventRepository
+        .createQueryBuilder('event')
+        .leftJoinAndSelect('event.category', 'category')
+        .leftJoinAndSelect('event.venue', 'venue')
+        .leftJoinAndSelect('event.ticketTypes', 'ticketTypes')
+        .leftJoinAndSelect('event.organizer', 'organizer')
+        .where('event.status = :status', { status: EventStatus.ACTIVE })
+        .orderBy('event.date', 'ASC')
+        .getMany();
+
+      return EventMapper.toResponseDtoList(events);
+    }
+
+    // Authenticated user logic
     const isAdmin = user.permissions.includes(
       PermissionEnum.VIEW_PENDING_EVENTS,
     );
     const isOrganizer = user.permissions.includes(PermissionEnum.CREATE_EVENT);
-
-    let events: Event[];
 
     if (isAdmin) {
       // ADMIN: sees all events
@@ -138,7 +154,7 @@ export class EventsService {
     return EventMapper.toResponseDtoList(events);
   }
 
-  async findOne(id: string, user: AuthUser): Promise<ResponseEventDto> {
+  async findOne(id: string, user?: AuthUser): Promise<ResponseEventDto> {
     const event = await this.eventRepository.findOne({
       where: { id },
       relations: ['category', 'venue', 'ticketTypes', 'organizer'],
@@ -148,7 +164,15 @@ export class EventsService {
       throw new NotFoundException(`Event with ID ${id} not found`);
     }
 
-    // Check access permissions
+    // If no user (public access), only allow ACTIVE events
+    if (!user) {
+      if (event.status !== EventStatus.ACTIVE) {
+        throw new NotFoundException(`Event with ID ${id} not found`);
+      }
+      return EventMapper.toResponseDto(event);
+    }
+
+    // Check access permissions for authenticated users
     this.validateEventAccess(event, user);
 
     return EventMapper.toResponseDto(event);
@@ -448,7 +472,7 @@ export class EventsService {
 
   async listTicketTypes(
     eventId: string,
-    user: AuthUser,
+    user?: AuthUser,
   ): Promise<ResponseTicketTypeDto[]> {
     // Verify event exists
     const event = await this.eventRepository.findOne({
@@ -460,8 +484,15 @@ export class EventsService {
       throw new NotFoundException(`Event with ID ${eventId} not found`);
     }
 
-    // Check access permissions
-    this.validateEventAccess(event, user);
+    // If no user (public access), only allow ACTIVE events
+    if (!user) {
+      if (event.status !== EventStatus.ACTIVE) {
+        throw new NotFoundException(`Event with ID ${eventId} not found`);
+      }
+    } else {
+      // Check access permissions for authenticated users
+      this.validateEventAccess(event, user);
+    }
 
     const ticketTypes = await this.ticketTypeRepository.find({
       where: { event: { id: eventId } },
