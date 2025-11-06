@@ -6,7 +6,7 @@ import {
   ForbiddenException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Brackets, Repository } from 'typeorm';
 import { Event } from './entities/event.entity';
 import { TicketType } from './entities/ticket-type.entity';
 import { EventCategory } from '../event-categories/entities/event-category.entity';
@@ -26,6 +26,7 @@ import { TicketTypeMapper } from './mappers/ticket-type.mapper';
 import { EventStatus } from './enums/event-status.enum';
 import { TicketStatus } from '../tickets/enums/ticket-status.enum';
 import { PermissionEnum } from '../auth/enums/permissions.enum';
+import { QueryEventsDto } from './dto/query-events.dto';
 
 interface AuthUser {
   id: string;
@@ -99,41 +100,77 @@ export class EventsService {
     return EventMapper.toResponseDto(eventWithRelations!);
   }
 
-  async findAll(user: AuthUser): Promise<ResponseEventDto[]> {
+  async findAll(
+    user: AuthUser,
+    query: QueryEventsDto,
+  ): Promise<ResponseEventDto[]> {
+    const { page = 1, limit = 10 } = query;
     const isAdmin = user.permissions.includes(
       PermissionEnum.VIEW_PENDING_EVENTS,
     );
     const isOrganizer = user.permissions.includes(PermissionEnum.CREATE_EVENT);
 
-    let events: Event[];
+    const qb = this.eventRepository
+      .createQueryBuilder('event')
+      .leftJoinAndSelect('event.category', 'category')
+      .leftJoinAndSelect('event.venue', 'venue')
+      .leftJoinAndSelect('event.ticketTypes', 'ticketTypes')
+      .leftJoinAndSelect('event.organizer', 'organizer');
 
-    if (isAdmin) {
-      // ADMIN: sees all events
-      events = await this.eventRepository.find({
-        relations: ['category', 'venue', 'ticketTypes', 'organizer'],
-        order: { date: 'ASC' },
+    // Role-based access control
+    if (isOrganizer && !isAdmin) {
+      qb.andWhere('event.organizerId = :userId', { userId: user.id });
+    } else if (!isAdmin) {
+      // Regular users/buyers only see active events
+      qb.andWhere('event.status IN (:...statuses)', {
+        statuses: [EventStatus.ACTIVE, EventStatus.IN_PROGRESS],
       });
-    } else if (isOrganizer) {
-      // ORGANIZER: sees only their own events
-      events = await this.eventRepository.find({
-        where: { organizerId: user.id },
-        relations: ['category', 'venue', 'ticketTypes', 'organizer'],
-        order: { date: 'ASC' },
-      });
-    } else {
-      // BUYER: sees only approved/active events (ACTIVE or IN_PROGRESS)
-      events = await this.eventRepository
-        .createQueryBuilder('event')
-        .leftJoinAndSelect('event.category', 'category')
-        .leftJoinAndSelect('event.venue', 'venue')
-        .leftJoinAndSelect('event.ticketTypes', 'ticketTypes')
-        .leftJoinAndSelect('event.organizer', 'organizer')
-        .where('event.status IN (:...statuses)', {
-          statuses: [EventStatus.ACTIVE, EventStatus.IN_PROGRESS],
-        })
-        .orderBy('event.date', 'ASC')
-        .getMany();
     }
+
+    // Apply filters from query DTO
+    if (query.search) {
+      qb.andWhere(
+        new Brackets((subQuery) => {
+          subQuery
+            .where('event.title ILIKE :search', {
+              search: `%${query.search}%`,
+            })
+            .orWhere('event.description ILIKE :search', {
+              search: `%${query.search}%`,
+            });
+        }),
+      );
+    }
+
+    if (query.status) {
+      qb.andWhere('event.status = :status', { status: query.status });
+    }
+
+    if (query.categoryId) {
+      qb.andWhere('event.categoryId = :categoryId', {
+        categoryId: query.categoryId,
+      });
+    }
+
+    if (query.venueId) {
+      qb.andWhere('event.venueId = :venueId', { venueId: query.venueId });
+    }
+
+    if (query.dateFrom) {
+      qb.andWhere('event.date >= :dateFrom', { dateFrom: query.dateFrom });
+    }
+
+    if (query.dateTo) {
+      qb.andWhere('event.date <= :dateTo', { dateTo: query.dateTo });
+    }
+
+    // Pagination
+    qb.skip((page - 1) * limit).take(limit);
+
+    // Ordering
+    qb.orderBy('event.date', 'ASC');
+
+    const events = await qb.getMany();
 
     return EventMapper.toResponseDtoList(events);
   }

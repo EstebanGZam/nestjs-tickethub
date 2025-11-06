@@ -36,6 +36,7 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../auth/guards/permissions.guard';
 import { RequirePermission } from '../auth/decorators/permissions.decorator';
 import { PermissionEnum } from '../auth/enums/permissions.enum';
+import { QueryEventsDto } from './dto/query-events.dto';
 
 @ApiTags('Events')
 @ApiBearerAuth()
@@ -87,27 +88,25 @@ export class EventsController {
   @RequirePermission(PermissionEnum.VIEW_EVENTS)
   @Get()
   @ApiOperation({
-    summary: 'List all events',
+    summary: 'List and filter events with pagination',
     description:
-      'Retrieves events based on user role: ' +
-      'BUYER/authenticated users see only approved events. ' +
-      'ORGANIZER sees only their own events. ' +
-      'ADMIN sees all events. ' +
+      'Retrieves events with optional filters and pagination. ' +
+      'Access is role-based: BUYERs see approved events, ORGANIZERs see their own, ADMINs see all. ' +
       'Results are ordered by event date (ascending).',
   })
   @ApiResponse({
     status: 200,
-    description:
-      'Events retrieved successfully with embedded category and venue data',
-    type: [ResponseEventDto],
+    description: 'A paginated list of events.',
+    type: [ResponseEventDto], // Note: This should ideally be a paginated response object
   })
   @ApiForbiddenResponse({
     description: 'User does not have VIEW_EVENTS permission',
   })
   async findAll(
     @Req() req: { user: { id: string; permissions: string[] } },
+    @Query() query: QueryEventsDto,
   ): Promise<ResponseEventDto[]> {
-    return this.eventsService.findAll(req.user);
+    return this.eventsService.findAll(req.user, query);
   }
 
   @UseGuards(JwtAuthGuard, PermissionsGuard)
