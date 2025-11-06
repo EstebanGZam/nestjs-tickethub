@@ -51,14 +51,14 @@ export class PurchasesService {
         throw new NotFoundException(`Event with ID ${eventId} not found.`);
       }
 
-      // Validate event status - only ACTIVE and PRE_SALE events can be purchased
+      // Validate event status - only ACTIVE and IN_PROGRESS events can be purchased
       if (
         event.status !== EventStatus.ACTIVE &&
-        event.status !== EventStatus.PRE_SALE
+        event.status !== EventStatus.IN_PROGRESS
       ) {
         throw new BadRequestException(
           `Event is not available for purchase. Current status: ${event.status}. ` +
-            `Only ACTIVE and PRE_SALE events can be purchased.`,
+            `Only ACTIVE and IN_PROGRESS events can be purchased.`,
         );
       }
 
@@ -210,10 +210,10 @@ export class PurchasesService {
 
       if (
         event.status !== EventStatus.ACTIVE &&
-        event.status !== EventStatus.PRE_SALE
+        event.status !== EventStatus.IN_PROGRESS
       ) {
         throw new BadRequestException(
-          `Event is not available for purchase. Current status: ${event.status}.`,
+          `Event is not available for purchase. Current status: ${event.status}. Only ACTIVE and IN_PROGRESS events can be purchased.`,
         );
       }
 

@@ -33,6 +33,9 @@ export enum PermissionEnum {
   /** Validate tickets at event entrance (STAFF, ORGANIZER, ADMIN) */
   VALIDATE_TICKET = 'VALIDATE_TICKET',
 
+  /** Update ticket status (BUYER for own tickets, ORGANIZER for event tickets, ADMIN for all) */
+  UPDATE_TICKET_STATUS = 'UPDATE_TICKET_STATUS',
+
   // ========== VENUE PERMISSIONS ==========
   /** View venues (available to all authenticated users) */
   VIEW_VENUES = 'VIEW_VENUES',

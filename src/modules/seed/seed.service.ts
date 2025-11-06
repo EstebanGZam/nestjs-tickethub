@@ -564,7 +564,7 @@ export class SeedService {
         venue: movistarArena!,
         organizer: organizer1!,
         organizerId: organizer1!.id,
-        status: EventStatus.PRE_SALE, // Pre-sale (buyers can purchase)
+        status: EventStatus.ACTIVE, // Active (buyers can purchase)
       },
       {
         title: 'Hamlet - Obra de Teatro',

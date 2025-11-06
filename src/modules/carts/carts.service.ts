@@ -52,10 +52,10 @@ export class CartsService {
 
     if (
       event.status !== EventStatus.ACTIVE &&
-      event.status !== EventStatus.PRE_SALE
+      event.status !== EventStatus.IN_PROGRESS
     ) {
       throw new BadRequestException(
-        `Event is not available for purchase. Current status: ${event.status}.`,
+        `Event is not available for purchase. Current status: ${event.status}. Events must be ACTIVE or IN_PROGRESS.`,
       );
     }
 

@@ -31,6 +31,7 @@ import { UpdateTicketTypeDto } from './dto/update-ticket-type.dto';
 import { ResponseEventDto } from './dto/response-event.dto';
 import { ResponseTicketTypeDto } from './dto/response-ticket-type.dto';
 import { UpdateEventStatusDto } from './dto/update-event-status.dto';
+import { EventStatisticsDto } from './dto/event-statistics.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../auth/guards/permissions.guard';
 import { RequirePermission } from '../auth/decorators/permissions.decorator';
@@ -225,6 +226,34 @@ export class EventsController {
     @Req() req: { user: { id: string; permissions: string[] } },
   ): Promise<void> {
     await this.eventsService.remove(id, req.user);
+  }
+
+  // ---- Event Statistics ----
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermission(PermissionEnum.VIEW_EVENTS)
+  @Get(':id/statistics')
+  @ApiOperation({
+    summary: 'Get event sales statistics',
+    description:
+      'Retrieves statistics for an event including tickets sold, total revenue, ' +
+      'and ticket status breakdown. ' +
+      'ORGANIZER can only view statistics for their own events. ' +
+      'ADMIN can view statistics for any event.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Statistics retrieved successfully',
+    type: EventStatisticsDto,
+  })
+  @ApiNotFoundResponse({ description: 'Event not found' })
+  @ApiForbiddenResponse({
+    description: 'User cannot access statistics for this event',
+  })
+  async getStatistics(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Req() req: { user: { id: string; permissions: string[] } },
+  ): Promise<EventStatisticsDto> {
+    return this.eventsService.getEventStatistics(id, req.user);
   }
 
   // ---- Ticket Types ----

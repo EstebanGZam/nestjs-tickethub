@@ -36,6 +36,9 @@ export class Event {
   })
   status: EventStatus;
 
+  @Column({ type: 'text', nullable: true, name: 'status_logs' })
+  statusLogs?: string;
+
   @ManyToOne(() => EventCategory, (category) => category.events, {
     nullable: false,
   })
