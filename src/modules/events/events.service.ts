@@ -155,13 +155,13 @@ export class EventsService {
     }
 
     if (query.categoryId) {
-      qb.andWhere('event.categoryId = :categoryId', {
+      qb.andWhere('event.category = :categoryId', {
         categoryId: query.categoryId,
       });
     }
 
     if (query.venueId) {
-      qb.andWhere('event.venueId = :venueId', { venueId: query.venueId });
+      qb.andWhere('event.venue = :venueId', { venueId: query.venueId });
     }
 
     if (query.dateFrom) {
