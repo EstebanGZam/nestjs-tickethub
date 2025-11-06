@@ -23,6 +23,10 @@ export class ProfileResponseDto {
   @Expose()
   email: string;
 
+  @ApiProperty({ example: false })
+  @Expose()
+  twoFactorEnabled?: boolean;
+
   @ApiProperty({ type: [ProfileRoleDto] })
   @Expose()
   @Type(() => ProfileRoleDto)

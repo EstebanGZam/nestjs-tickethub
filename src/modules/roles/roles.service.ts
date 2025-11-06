@@ -72,6 +72,30 @@ export class RolesService {
   }
 
   /**
+   * Get roles available for public registration (BUYER, ORGANIZER)
+   */
+  async findPublicRoles(): Promise<ResponseRoleDto[]> {
+    const roles = await this.roleRepo.find({
+      where: [{ name: 'BUYER' }, { name: 'ORGANIZER' }],
+      relations: ['rolePermissions', 'rolePermissions.permission'],
+    });
+
+    return RoleMapper.toResponseDtoList(roles);
+  }
+
+  /**
+   * Get roles available for admin user creation (BUYER, ORGANIZER, STAFF)
+   */
+  async findAdminCreatableRoles(): Promise<ResponseRoleDto[]> {
+    const roles = await this.roleRepo.find({
+      where: [{ name: 'BUYER' }, { name: 'ORGANIZER' }, { name: 'STAFF' }],
+      relations: ['rolePermissions', 'rolePermissions.permission'],
+    });
+
+    return RoleMapper.toResponseDtoList(roles);
+  }
+
+  /**
    * Retrieves a single role by its ID, including permissions.
    * Throws NotFoundException if the role does not exist.
    * @param id - The UUID of the role to retrieve.

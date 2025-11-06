@@ -193,6 +193,7 @@ export class AuthService {
       excludeExtraneousValues: true,
     });
     profileDto.roles = roles;
+    profileDto.twoFactorEnabled = user.twoFactorEnabled;
 
     return profileDto;
   }

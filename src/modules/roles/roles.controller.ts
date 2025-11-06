@@ -39,6 +39,40 @@ export class RolesController {
   constructor(private readonly rolesService: RolesService) {}
 
   /**
+   * Get public roles available for registration (BUYER, ORGANIZER)
+   * No authentication required
+   */
+  @Get('public')
+  @ApiOperation({
+    summary: 'Get public roles for registration (no auth required)',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Public roles retrieved successfully',
+    type: [ResponseRoleDto],
+  })
+  async getPublicRoles(): Promise<ResponseRoleDto[]> {
+    return this.rolesService.findPublicRoles();
+  }
+
+  /**
+   * Get roles available for admin user creation (BUYER, ORGANIZER, STAFF)
+   * Requires MANAGE_ROLES permission
+   */
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermission(PermissionEnum.MANAGE_ROLES)
+  @Get('admin-creatable')
+  @ApiOperation({ summary: 'Get roles for admin user creation (ADMIN only)' })
+  @ApiResponse({
+    status: 200,
+    description: 'Admin-creatable roles retrieved successfully',
+    type: [ResponseRoleDto],
+  })
+  async getAdminCreatableRoles(): Promise<ResponseRoleDto[]> {
+    return this.rolesService.findAdminCreatableRoles();
+  }
+
+  /**
    * Creates a new role with the specified permissions.
    * @param createRoleDto DTO containing role name, description, and permission IDs.
    * @returns The created role as a response DTO.
