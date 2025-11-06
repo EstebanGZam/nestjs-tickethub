@@ -126,9 +126,10 @@ export class AuthService {
       email: user.email,
       roles: (user.userRoles || []).map((ur) => ur.role.name),
     };
-    const accessToken = this.jwtService.sign(payload, {
-      expiresIn: '15m', // <-- RECOMENDACIÓN: Bajar el tiempo de expiración
-    });
+    // Access token: 1 hour (uses JWT_EXPIRES_IN from .env via module config)
+    const accessToken = this.jwtService.sign(payload);
+
+    // Refresh token: 7 days for long-term sessions
     const refreshToken = this.jwtService.sign(
       { sub: user.id, email: user.email },
       { expiresIn: '7d' },
