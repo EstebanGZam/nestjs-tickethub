@@ -162,6 +162,48 @@ export class UsersController {
   }
 
   /**
+   * Blocks a user, preventing them from logging into the system.
+   * Only accessible by administrators.
+   */
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermission(PermissionEnum.UPDATE_USER)
+  @Patch(':id/block')
+  @ApiOperation({ summary: 'Block user (ADMIN only)' })
+  @ApiResponse({
+    status: 200,
+    description: 'User blocked successfully',
+    type: ResponseUserDto,
+  })
+  @ApiNotFoundResponse({ description: 'User not found' })
+  @ApiBadRequestResponse({ description: 'Invalid UUID format' })
+  async blockUser(
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<ResponseUserDto> {
+    return this.usersService.blockUser(id);
+  }
+
+  /**
+   * Unblocks a user, allowing them to log into the system again.
+   * Only accessible by administrators.
+   */
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermission(PermissionEnum.UPDATE_USER)
+  @Patch(':id/unblock')
+  @ApiOperation({ summary: 'Unblock user (ADMIN only)' })
+  @ApiResponse({
+    status: 200,
+    description: 'User unblocked successfully',
+    type: ResponseUserDto,
+  })
+  @ApiNotFoundResponse({ description: 'User not found' })
+  @ApiBadRequestResponse({ description: 'Invalid UUID format' })
+  async unblockUser(
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<ResponseUserDto> {
+    return this.usersService.unblockUser(id);
+  }
+
+  /**
    * Deletes a user by their ID.
    * Only accessible by administrators.
    */

@@ -7,6 +7,7 @@ import {
 } from 'typeorm';
 import { Purchase } from '../../purchases/entities/purchase.entity';
 import { TicketType } from '../../events/entities/ticket-type.entity';
+import { TicketStatus } from '../enums/ticket-status.enum';
 
 @Entity('tickets')
 export class Ticket {
@@ -36,10 +37,14 @@ export class Ticket {
   price: number;
 
   /**
-   * A flag to indicate if the ticket has been validated/used at the event entrance.
+   * The current status of the ticket.
    */
-  @Column({ type: 'boolean', default: false, name: 'is_validated' })
-  isValidated: boolean;
+  @Column({
+    type: 'enum',
+    enum: TicketStatus,
+    default: TicketStatus.NOT_REDEEMED,
+  })
+  status: TicketStatus;
 
   /**
    * The assigned seat for the ticket or a general access description.

@@ -45,6 +45,7 @@ const mockUser: User = {
   lastName: 'User',
   createdAt: new Date(),
   refreshTokenHash: null,
+  isBlocked: false,
   twoFactorEnabled: false,
   twoFactorSecret: null,
   twoFactorBackupCodes: null,

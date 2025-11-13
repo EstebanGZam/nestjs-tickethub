@@ -201,6 +201,30 @@ export class UsersService {
   }
 
   /**
+   * Blocks a user, preventing them from logging into the system.
+   * @param id - User unique identifier
+   * @throws NotFoundException - If user doesn't exist
+   */
+  async blockUser(id: string): Promise<ResponseUserDto> {
+    const user = await this.findEntityById(id);
+    user.isBlocked = true;
+    await this.userRepo.save(user);
+    return UserMapper.toResponseDto(user);
+  }
+
+  /**
+   * Unblocks a user, allowing them to log into the system again.
+   * @param id - User unique identifier
+   * @throws NotFoundException - If user doesn't exist
+   */
+  async unblockUser(id: string): Promise<ResponseUserDto> {
+    const user = await this.findEntityById(id);
+    user.isBlocked = false;
+    await this.userRepo.save(user);
+    return UserMapper.toResponseDto(user);
+  }
+
+  /**
    * Permanently removes a user and all associated role assignments.
    * @param id - User unique identifier
    * @throws NotFoundException - If user doesn't exist
@@ -239,6 +263,25 @@ export class UsersService {
   async findUserWithPasswordByEmail(email: string): Promise<User | null> {
     return this.userRepo.findOne({
       where: { email },
+      relations: [
+        'userRoles',
+        'userRoles.role',
+        'userRoles.role.rolePermissions',
+        'userRoles.role.rolePermissions.permission',
+      ],
+    });
+  }
+
+  /**
+   * NUEVO MÉTODO
+   * Finds a user entity with full role and permission relationships by ID.
+   * Used for getting the full user profile.
+   * @param id - User unique identifier
+   * @returns Promise<User | null> - Complete user entity or null if not found
+   */
+  async findUserWithAllRelationsById(id: string): Promise<User | null> {
+    return this.userRepo.findOne({
+      where: { id },
       relations: [
         'userRoles',
         'userRoles.role',

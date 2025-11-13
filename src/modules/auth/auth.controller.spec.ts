@@ -7,8 +7,14 @@ import { RegisterDto } from './dtos/register.dto';
 import { BadRequestException, UnauthorizedException } from '@nestjs/common';
 import { User } from '../users/entities/user.entity';
 import * as bcrypt from 'bcrypt';
-import { Request } from 'express';
 import { LoginWith2FADto } from './dtos/login-with-2fa.dto';
+
+interface AuthenticatedUser {
+  id: string;
+  email: string;
+  roles: string[];
+  permissions: string[];
+}
 
 jest.mock('bcrypt');
 
@@ -37,12 +43,20 @@ const mockUser: User = {
   lastName: 'User',
   createdAt: new Date(),
   refreshTokenHash: 'hashed-refresh-token',
+  isBlocked: false,
   twoFactorEnabled: false,
   twoFactorSecret: null,
   twoFactorBackupCodes: null,
   userRoles: [],
   purchases: [],
   events: [],
+};
+
+const mockAuthenticatedUser: AuthenticatedUser = {
+  id: '1',
+  email: 'test@test.com',
+  roles: ['user'],
+  permissions: ['read:events'],
 };
 
 describe('AuthController', () => {
@@ -210,11 +224,11 @@ describe('AuthController', () => {
 
   describe('logout', () => {
     it('should call removeRefreshToken and return a success message', async () => {
-      const req = { user: { id: 'user-id' } } as unknown as Request;
+      const req = { user: mockUser } as any;
       mockAuthService.removeRefreshToken.mockResolvedValue(undefined);
       const result = await controller.logout(req);
       expect(mockAuthService.removeRefreshToken).toHaveBeenCalledWith(
-        'user-id',
+        mockUser.id,
       );
       expect(result).toEqual({ message: 'User logged out successfully' });
     });
@@ -222,24 +236,26 @@ describe('AuthController', () => {
 
   describe('2FA endpoints', () => {
     it('setup2FA should call the service', async () => {
-      await controller.setup2FA(mockUser);
-      expect(mockAuthService.setup2FA).toHaveBeenCalledWith(mockUser.id);
+      await controller.setup2FA(mockAuthenticatedUser);
+      expect(mockAuthService.setup2FA).toHaveBeenCalledWith(
+        mockAuthenticatedUser.id,
+      );
     });
 
     it('enable2FA should call the service', async () => {
       const dto = { totpCode: '123456' };
-      await controller.enable2FA(mockUser, dto);
+      await controller.enable2FA(mockAuthenticatedUser, dto);
       expect(mockAuthService.enable2FA).toHaveBeenCalledWith(
-        mockUser.id,
+        mockAuthenticatedUser.id,
         dto.totpCode,
       );
     });
 
     it('disable2FA should call the service', async () => {
       const dto = { code: '123456' };
-      await controller.disable2FA(mockUser, dto);
+      await controller.disable2FA(mockAuthenticatedUser, dto);
       expect(mockAuthService.disable2FA).toHaveBeenCalledWith(
-        mockUser.id,
+        mockAuthenticatedUser.id,
         dto.code,
       );
     });
@@ -247,7 +263,7 @@ describe('AuthController', () => {
     it('verify2FA should call the service', async () => {
       const dto = { code: '123456' };
       mockAuthService.getUserFor2FA.mockResolvedValue(mockUser);
-      await controller.verify2FA(mockUser, dto);
+      await controller.verify2FA(mockAuthenticatedUser, dto);
       expect(mockAuthService.verify2FACode).toHaveBeenCalledWith(
         mockUser,
         dto.code,

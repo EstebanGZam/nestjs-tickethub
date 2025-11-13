@@ -31,10 +31,14 @@ import { UpdateTicketTypeDto } from './dto/update-ticket-type.dto';
 import { ResponseEventDto } from './dto/response-event.dto';
 import { ResponseTicketTypeDto } from './dto/response-ticket-type.dto';
 import { UpdateEventStatusDto } from './dto/update-event-status.dto';
+import { EventStatisticsDto } from './dto/event-statistics.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../auth/guards/permissions.guard';
 import { RequirePermission } from '../auth/decorators/permissions.decorator';
+import { Public } from '../auth/decorators/public.decorator';
 import { PermissionEnum } from '../auth/enums/permissions.enum';
+import { QueryEventsDto } from './dto/query-events.dto';
+import { PaginatedEventsResponseDto } from './dto/paginated-events-response.dto';
 
 @ApiTags('Events')
 @ApiBearerAuth()
@@ -82,13 +86,15 @@ export class EventsController {
     return this.eventsService.create(dto, req.user.id);
   }
 
+  @Public()
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermission(PermissionEnum.VIEW_EVENTS)
   @Get()
   @ApiOperation({
-    summary: 'List all events',
+    summary: 'List and filter events with pagination',
     description:
       'Retrieves events based on user role: ' +
+      'PUBLIC (not authenticated) sees only ACTIVE events. ' +
       'BUYER/authenticated users see only approved events. ' +
       'ORGANIZER sees only their own events. ' +
       'ADMIN sees all events. ' +
@@ -96,19 +102,20 @@ export class EventsController {
   })
   @ApiResponse({
     status: 200,
-    description:
-      'Events retrieved successfully with embedded category and venue data',
-    type: [ResponseEventDto],
+    description: 'A paginated list of events.',
+    type: PaginatedEventsResponseDto,
   })
   @ApiForbiddenResponse({
     description: 'User does not have VIEW_EVENTS permission',
   })
   async findAll(
-    @Req() req: { user: { id: string; permissions: string[] } },
-  ): Promise<ResponseEventDto[]> {
-    return this.eventsService.findAll(req.user);
+    @Req() req: { user?: { id: string; permissions: string[] } },
+    @Query() query: QueryEventsDto,
+  ): Promise<PaginatedEventsResponseDto> {
+    return this.eventsService.findAll(req.user, query);
   }
 
+  @Public()
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermission(PermissionEnum.VIEW_EVENTS)
   @Get(':id')
@@ -116,6 +123,7 @@ export class EventsController {
     summary: 'Get an event by its ID',
     description:
       'Retrieves a single event. Access rules: ' +
+      'PUBLIC (not authenticated) sees only ACTIVE events. ' +
       'BUYER sees only approved events. ' +
       'ORGANIZER sees only their own events. ' +
       'ADMIN sees all events.',
@@ -131,7 +139,7 @@ export class EventsController {
   })
   async findOne(
     @Param('id', ParseUUIDPipe) id: string,
-    @Req() req: { user: { id: string; permissions: string[] } },
+    @Req() req: { user?: { id: string; permissions: string[] } },
   ): Promise<ResponseEventDto> {
     return this.eventsService.findOne(id, req.user);
   }
@@ -227,7 +235,36 @@ export class EventsController {
     await this.eventsService.remove(id, req.user);
   }
 
+  // ---- Event Statistics ----
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermission(PermissionEnum.VIEW_EVENTS)
+  @Get(':id/statistics')
+  @ApiOperation({
+    summary: 'Get event sales statistics',
+    description:
+      'Retrieves statistics for an event including tickets sold, total revenue, ' +
+      'and ticket status breakdown. ' +
+      'ORGANIZER can only view statistics for their own events. ' +
+      'ADMIN can view statistics for any event.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Statistics retrieved successfully',
+    type: EventStatisticsDto,
+  })
+  @ApiNotFoundResponse({ description: 'Event not found' })
+  @ApiForbiddenResponse({
+    description: 'User cannot access statistics for this event',
+  })
+  async getStatistics(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Req() req: { user: { id: string; permissions: string[] } },
+  ): Promise<EventStatisticsDto> {
+    return this.eventsService.getEventStatistics(id, req.user);
+  }
+
   // ---- Ticket Types ----
+  @Public()
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermission(PermissionEnum.VIEW_EVENTS)
   @Get(':eventId/ticket-types')
@@ -235,6 +272,7 @@ export class EventsController {
     summary: 'List ticket types for a specific event',
     description:
       'Retrieves all ticket types (VIP, General, etc.) configured for an event. ' +
+      'PUBLIC (not authenticated) can see ticket types only for ACTIVE events. ' +
       'Results are ordered by price (ascending).',
   })
   @ApiResponse({
@@ -248,7 +286,7 @@ export class EventsController {
   })
   async listTicketTypes(
     @Param('eventId', ParseUUIDPipe) eventId: string,
-    @Req() req: { user: { id: string; permissions: string[] } },
+    @Req() req: { user?: { id: string; permissions: string[] } },
   ): Promise<ResponseTicketTypeDto[]> {
     return this.eventsService.listTicketTypes(eventId, req.user);
   }
@@ -287,7 +325,7 @@ export class EventsController {
 
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermission(PermissionEnum.MANAGE_TICKET_TYPES)
-  @Patch('ticket-types/:typeId')
+  @Patch(':eventId/ticket-types/:typeId')
   @ApiOperation({
     summary: 'Update a ticket type',
     description:
@@ -307,6 +345,7 @@ export class EventsController {
     description: 'User cannot update this ticket type',
   })
   async updateTicketType(
+    @Param('eventId', ParseUUIDPipe) eventId: string,
     @Param('typeId', ParseUUIDPipe) typeId: string,
     @Body() dto: UpdateTicketTypeDto,
     @Req() req: { user: { id: string; permissions: string[] } },
@@ -316,7 +355,7 @@ export class EventsController {
 
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermission(PermissionEnum.MANAGE_TICKET_TYPES)
-  @Delete('ticket-types/:typeId')
+  @Delete(':eventId/ticket-types/:typeId')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({
     summary: 'Delete a ticket type',
@@ -331,6 +370,7 @@ export class EventsController {
     description: 'User cannot delete this ticket type',
   })
   async deleteTicketType(
+    @Param('eventId', ParseUUIDPipe) eventId: string,
     @Param('typeId', ParseUUIDPipe) typeId: string,
     @Req() req: { user: { id: string; permissions: string[] } },
   ): Promise<void> {

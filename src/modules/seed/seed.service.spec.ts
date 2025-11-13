@@ -139,8 +139,8 @@ describe('SeedService', () => {
       const permissionCount = Object.values(PermissionEnum).length;
 
       expect(permissionRepository.save).toHaveBeenCalledTimes(permissionCount);
-      expect(roleRepository.save).toHaveBeenCalledTimes(3);
-      expect(userRepository.save).toHaveBeenCalledTimes(5);
+      expect(roleRepository.save).toHaveBeenCalledTimes(4);
+      expect(userRepository.save).toHaveBeenCalledTimes(6);
 
       // Si tu implementación hace TRUNCATE, validamos una llamada típica; si no, no forzamos nada.
       if (mockQueryRunner.query.mock.calls.length > 0) {
@@ -150,8 +150,8 @@ describe('SeedService', () => {
       }
 
       expect(result.summary).toHaveProperty('permissions', permissionCount);
-      expect(result.summary).toHaveProperty('roles', 3);
-      expect(result.summary).toHaveProperty('users', 5);
+      expect(result.summary).toHaveProperty('roles', 4);
+      expect(result.summary).toHaveProperty('users', 6);
       expect(result.message).toBe('Database seeded successfully');
     });
   });

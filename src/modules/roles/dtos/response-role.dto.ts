@@ -1,13 +1,14 @@
 import { Exclude, Expose } from 'class-transformer';
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 /**
- * DTO for returning role data in API responses. Excludes sensitive fields.
+ * DTO para exponer roles en respuestas de la API.
+ * No incluye campos sensibles ni fechas internas.
  */
 @Exclude()
 export class ResponseRoleDto {
   /**
-   * Unique identifier for the role (UUID).
+   * Identificador único del rol (UUID).
    */
   @ApiProperty({
     description: 'Unique identifier for the role (UUID).',
@@ -17,28 +18,39 @@ export class ResponseRoleDto {
   id: string;
 
   /**
-   * Name of the role.
+   * Nombre del rol.
    */
   @ApiProperty({
     description: 'Name of the role.',
-    example: 'admin',
+    example: 'ADMINISTRATOR',
   })
   @Expose()
   name: string;
 
   /**
-   * Optional description of the role.
+   * Descripción opcional del rol.
    */
-  @ApiProperty({
+  @ApiPropertyOptional({
     description: 'Optional description of the role.',
     example: 'Administrator role with full permissions',
-    required: false,
   })
   @Expose()
   description?: string;
 
   /**
-   * Array of permission UUIDs assigned to the role.
+   * Indica si el rol es un rol de sistema que no puede ser modificado o eliminado.
+   */
+  @ApiProperty({
+    description:
+      'Indicates if the role is a system role that cannot be modified or deleted.',
+    example: false,
+  })
+  @Expose()
+  isGeneric: boolean;
+
+  /**
+   * Arreglo de UUIDs de permisos asignados al rol.
+   * Nota: Es opcional poblar este arreglo si no cargas la relación en la consulta.
    */
   @ApiProperty({
     description: 'Array of permission UUIDs assigned to the role.',
@@ -46,5 +58,5 @@ export class ResponseRoleDto {
     example: ['c1b2a3d4-5678-4e9f-8a2b-1234567890cd'],
   })
   @Expose()
-  permissionIds: string[];
+  permissionIds: string[] = [];
 }

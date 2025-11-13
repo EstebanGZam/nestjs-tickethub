@@ -3,17 +3,15 @@ import { User } from '../entities/user.entity';
 import { CreateUserDto } from '../dtos/create-user.dto';
 import { UpdateUserDto } from '../dtos/update-user.dto';
 import { ResponseUserDto } from '../dtos/response-user.dto';
+import { ResponseRoleDto } from '../../roles/dtos/response-role.dto';
+import { RolePermission } from '../../roles/entities/role-permission.entity';
 
 /**
- * Utility class for mapping between User entities and DTOs.
- * Provides static methods for entity creation, update, and response transformation.
+ * Utilidades de mapeo entre entidades User y DTOs.
  */
 export class UserMapper {
   /**
-   * Maps a CreateUserDto and hashed password to a new User entity instance.
-   * @param createUserDto - The DTO containing user creation data.
-   * @param hashedPassword - The securely hashed password string.
-   * @returns User entity instance ready for persistence.
+   * Convierte CreateUserDto + password hasheado en entidad User.
    */
   static toEntity(createUserDto: CreateUserDto, hashedPassword: string): User {
     const user = new User();
@@ -25,11 +23,41 @@ export class UserMapper {
   }
 
   /**
-   * Maps a User entity to a ResponseUserDto for API responses.
-   * @param user - The User entity to transform.
-   * @returns ResponseUserDto with public user data.
+   * Mapea una entidad User a ResponseUserDto para respuestas de API.
+   * Incluye roleIds y roles (id, name, description, permissionIds).
+   * Para poblar permissionIds debes cargar relaciones hasta permission en la consulta.
    */
   static toResponseDto(user: User): ResponseUserDto {
+    const roleIds =
+      user.userRoles?.map((ur) => ur.role?.id).filter(Boolean) ?? [];
+
+    const roles: ResponseRoleDto[] = (user.userRoles ?? [])
+      .map((ur) => {
+        const role = ur.role;
+        if (!role) return null;
+
+        // Intenta extraer los ids de permisos si fueron cargados
+        // role.rolePermissions?.permission.id  o  role.rolePermissions?.permissionId
+        const permissionIds =
+          role.rolePermissions
+            ?.map((rp: RolePermission) => {
+              return rp.permissionId ?? rp.permission?.id ?? undefined;
+            })
+            .filter((id): id is string => Boolean(id)) ?? [];
+
+        return plainToInstance(
+          ResponseRoleDto,
+          {
+            id: role.id,
+            name: role.name,
+            description: role.description ?? undefined,
+            permissionIds,
+          },
+          { excludeExtraneousValues: true },
+        );
+      })
+      .filter(Boolean) as ResponseRoleDto[];
+
     return plainToInstance(
       ResponseUserDto,
       {
@@ -38,28 +66,23 @@ export class UserMapper {
         lastName: user.lastName,
         email: user.email,
         createdAt: user.createdAt,
-        roleIds: user.userRoles?.map((userRole) => userRole.role.id) || [],
+        isBlocked: user.isBlocked ?? false,
+        roleIds,
+        roles, // asegúrate de tener @Expose() en ResponseUserDto.roles
       },
       { excludeExtraneousValues: true },
     );
   }
 
   /**
-   * Maps an array of User entities to an array of ResponseUserDto objects.
-   * @param users - Array of User entities.
-   * @returns Array of ResponseUserDto objects.
+   * Lista de usuarios a lista de DTOs.
    */
   static toResponseDtoList(users: User[]): ResponseUserDto[] {
-    return users.map((user) => this.toResponseDto(user));
+    return users.map((u) => this.toResponseDto(u));
   }
 
   /**
-   * Updates a User entity with values from an UpdateUserDto and optional new hashed password.
-   * Only provided fields are updated.
-   * @param user - The User entity to update.
-   * @param updateUserDto - DTO with fields to update.
-   * @param hashedPassword - Optional new hashed password.
-   * @returns The updated User entity.
+   * Actualiza entidad User con UpdateUserDto y password opcional.
    */
   static updateEntity(
     user: User,
@@ -69,19 +92,15 @@ export class UserMapper {
     if (updateUserDto.firstName !== undefined) {
       user.firstName = updateUserDto.firstName;
     }
-
     if (updateUserDto.lastName !== undefined) {
       user.lastName = updateUserDto.lastName;
     }
-
     if (updateUserDto.email !== undefined) {
       user.email = updateUserDto.email;
     }
-
     if (hashedPassword !== undefined) {
       user.passwordHash = hashedPassword;
     }
-
     return user;
   }
 }

@@ -65,8 +65,9 @@ describe('EventsController', () => {
   });
 
   it('findAll -> should call service.findAll', async () => {
-    await controller.findAll(mockRequest);
-    expect(mockEventsService.findAll).toHaveBeenCalledWith(mockUser);
+    const query = { page: 1, limit: 10 };
+    await controller.findAll(mockRequest, query);
+    expect(mockEventsService.findAll).toHaveBeenCalledWith(mockUser, query);
   });
 
   it('findOne -> should call service.findOne', async () => {
@@ -120,9 +121,10 @@ describe('EventsController', () => {
   });
 
   it('updateTicketType -> should call service.updateTicketType', async () => {
+    const eventId = 'event-id';
     const typeId = 'type-id';
     const dto = {} as UpdateTicketTypeDto;
-    await controller.updateTicketType(typeId, dto, mockRequest);
+    await controller.updateTicketType(eventId, typeId, dto, mockRequest);
     expect(mockEventsService.updateTicketType).toHaveBeenCalledWith(
       typeId,
       dto,
@@ -131,8 +133,9 @@ describe('EventsController', () => {
   });
 
   it('deleteTicketType -> should call service.deleteTicketType', async () => {
+    const eventId = 'event-id';
     const typeId = 'type-id';
-    await controller.deleteTicketType(typeId, mockRequest);
+    await controller.deleteTicketType(eventId, typeId, mockRequest);
     expect(mockEventsService.deleteTicketType).toHaveBeenCalledWith(
       typeId,
       mockUser,

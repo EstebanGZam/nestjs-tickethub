@@ -44,7 +44,7 @@ describe('TicketsController', () => {
         ticketCode,
         price: 100,
         seat: 'A1',
-        isValidated: true,
+        status: 'REDEEMED' as any,
       };
 
       mockTicketsService.validateTicketByCode.mockResolvedValue(

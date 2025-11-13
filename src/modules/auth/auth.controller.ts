@@ -25,7 +25,6 @@ import { JwtService } from '@nestjs/jwt';
 import { AuthService } from './auth.service';
 import { LoginDto } from './dtos/login.dto';
 import { RegisterDto } from './dtos/register.dto';
-import { ResponseUserDto } from '../users/dtos/response-user.dto';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { User as UserDecorator } from './decorators/user.decorator';
 import { Enable2FADto } from './dtos/enable-2fa.dto';
@@ -34,9 +33,18 @@ import { Setup2FAResponseDto } from './dtos/setup-2fa-response.dto';
 import { LoginWith2FADto } from './dtos/login-with-2fa.dto';
 import type { Request } from 'express';
 import { User } from '../users/entities/user.entity';
+import { ProfileResponseDto } from './dtos/profile-response.dto'; // <-- Added
 
 interface RequestWithUser extends Request {
   user: User;
+}
+
+// Helper Type for the authenticated user from JWT Strategy
+interface AuthenticatedUser {
+  id: string;
+  email: string;
+  roles: string[];
+  permissions: string[];
 }
 
 /**
@@ -127,13 +135,14 @@ export class AuthController {
   }
 
   /**
-   * Register a new user. All fields are required unless otherwise specified.
+   * Register a new user and automatically log them in.
+   * All fields are required unless otherwise specified.
    * @param registerDto - Registration data
-   * @returns The created user (without sensitive fields)
+   * @returns JWT tokens for the newly registered user
    */
   @Post('register')
   @HttpCode(HttpStatus.CREATED)
-  @ApiOperation({ summary: 'Register a new user' })
+  @ApiOperation({ summary: 'Register a new user and receive JWT tokens' })
   @ApiBody({
     type: RegisterDto,
     description: 'User registration data',
@@ -161,12 +170,20 @@ export class AuthController {
   })
   @ApiResponse({
     status: 201,
-    description: 'User registered',
-    type: ResponseUserDto,
+    description: 'User registered successfully and logged in',
+    schema: {
+      type: 'object',
+      properties: {
+        access_token: { type: 'string', example: 'jwt.token.here' },
+        refresh_token: { type: 'string', example: 'refresh.token.here' },
+      },
+    },
   })
   @ApiBadRequestResponse({ description: 'Invalid input data' })
   @ApiConflictResponse({ description: 'Email already in use' })
-  async register(@Body() registerDto: RegisterDto): Promise<ResponseUserDto> {
+  async register(
+    @Body() registerDto: RegisterDto,
+  ): Promise<{ access_token: string; refresh_token: string }> {
     return this.authService.register(registerDto);
   }
 
@@ -214,8 +231,10 @@ export class AuthController {
 
   @Post('logout')
   @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth() // <-- Added for Swagger
   @ApiOperation({ summary: 'Logout user (invalidate refresh token)' })
   @ApiResponse({ status: 200, description: 'User logged out successfully' })
+  @ApiUnauthorizedResponse({ description: 'Unauthorized' }) // <-- Added for Swagger
   async logout(@Req() req: RequestWithUser): Promise<{ message: string }> {
     const userId = req.user.id;
     await this.authService.removeRefreshToken(userId);
@@ -283,6 +302,29 @@ export class AuthController {
     };
   }
 
+  /**
+   * NEW ENDPOINT
+   * Gets the full profile (with nested roles and permissions) of the currently authenticated user.
+   * This is the endpoint the frontend should use to populate the AuthStore.
+   */
+  @Get('me')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Get current user profile with full roles/permissions',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'User profile retrieved successfully',
+    type: ProfileResponseDto, // Use the new DTO
+  })
+  @ApiUnauthorizedResponse({ description: 'Unauthorized' })
+  async getFullProfile(
+    @UserDecorator() user: AuthenticatedUser,
+  ): Promise<ProfileResponseDto> {
+    return this.authService.getFullUserProfile(user.id);
+  }
+
   @Get('setup-2fa')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
@@ -292,7 +334,9 @@ export class AuthController {
     description: 'QR code and backup codes for 2FA setup',
     type: Setup2FAResponseDto,
   })
-  async setup2FA(@UserDecorator() user: User): Promise<Setup2FAResponseDto> {
+  async setup2FA(
+    @UserDecorator() user: AuthenticatedUser,
+  ): Promise<Setup2FAResponseDto> {
     return this.authService.setup2FA(user.id);
   }
 
@@ -332,7 +376,7 @@ export class AuthController {
   })
   @ApiBadRequestResponse({ description: 'Invalid TOTP code' })
   async enable2FA(
-    @UserDecorator() user: User,
+    @UserDecorator() user: AuthenticatedUser,
     @Body() enable2FADto: Enable2FADto,
   ): Promise<{ message: string }> {
     await this.authService.enable2FA(user.id, enable2FADto.totpCode);
@@ -379,7 +423,7 @@ export class AuthController {
   })
   @ApiBadRequestResponse({ description: 'Invalid TOTP code' })
   async disable2FA(
-    @UserDecorator() user: User,
+    @UserDecorator() user: AuthenticatedUser,
     @Body() verify2FADto: Verify2FADto,
   ): Promise<{ message: string }> {
     await this.authService.disable2FA(user.id, verify2FADto.code);
@@ -402,7 +446,7 @@ export class AuthController {
     },
   })
   async verify2FA(
-    @UserDecorator() user: User,
+    @UserDecorator() user: AuthenticatedUser,
     @Body() verify2FADto: Verify2FADto,
   ): Promise<{ isValid: boolean }> {
     const userFor2FA = await this.authService.getUserFor2FA(user.id);
@@ -411,33 +455,5 @@ export class AuthController {
       verify2FADto.code,
     );
     return { isValid };
-  }
-
-  /**
-   * Get authenticated user profile
-   * @param user - Authenticated user from JWT
-   * @returns User profile with 2FA status
-   */
-  @Get('profile')
-  @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth()
-  @ApiOperation({ summary: 'Get current user profile' })
-  @ApiResponse({
-    status: 200,
-    description: 'User profile retrieved successfully',
-    schema: {
-      type: 'object',
-      properties: {
-        id: { type: 'string', example: 'b1a7e8c2-1234-4cde-8f2a-1234567890ab' },
-        email: { type: 'string', example: 'user@example.com' },
-        firstName: { type: 'string', example: 'John' },
-        lastName: { type: 'string', example: 'Doe' },
-        twoFactorEnabled: { type: 'boolean', example: true },
-        createdAt: { type: 'string', example: '2025-01-01T00:00:00.000Z' },
-      },
-    },
-  })
-  async getProfile(@UserDecorator() user: User) {
-    return this.authService.getUserProfile(user.id);
   }
 }

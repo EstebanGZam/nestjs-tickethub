@@ -6,10 +6,12 @@ import {
   ManyToOne,
   JoinColumn,
   OneToMany,
+  OneToOne,
 } from 'typeorm';
 import { User } from '../../users/entities/user.entity';
 import { Event } from '../../events/entities/event.entity';
 import { Ticket } from '../../tickets/entities/ticket.entity';
+import { Payment } from '../../payments/entities/payment.entity';
 
 /**
  * Enum for the possible statuses of a purchase.
@@ -75,4 +77,13 @@ export class Purchase {
     cascade: ['remove'],
   })
   tickets: Ticket[];
+
+  /**
+   * The payment transaction associated with this purchase.
+   */
+  @OneToOne(() => Payment, (payment) => payment.purchase, {
+    cascade: ['remove'],
+    nullable: true,
+  })
+  payment: Payment;
 }

@@ -123,8 +123,10 @@ Ventajas:
 - Eventos: CREATE_EVENT, VIEW_EVENTS, UPDATE_EVENT, DELETE_EVENT, CHANGE_EVENT_STATUS, APPROVE_EVENT
 - Categorías: CREATE_EVENT_CATEGORY, VIEW_EVENT_CATEGORIES, UPDATE_EVENT_CATEGORY, DELETE_EVENT_CATEGORY
 - Venues: CREATE_VENUE, VIEW_VENUES, UPDATE_VENUE, DELETE_VENUE
-- Tickets / Tipos: MANAGE_TICKET_TYPES
+- Tickets / Tipos: MANAGE_TICKET_TYPES, VALIDATE_TICKET
 - Compras: PURCHASE_TICKET, VIEW_PURCHASES
+
+**Nuevo Rol STAFF:** Rol especializado para personal de entrada que valida tickets en eventos. Permisos: VIEW_EVENTS, VALIDATE_TICKET.
 
 ### 2.8 Estrategias de Escalabilidad y Hardening
 
@@ -144,7 +146,8 @@ Relaciones Principales:
 - User ↔ (UserRole) ↔ Role ↔ (RolePermission) ↔ Permission
 - Event ↔ Category / Venue / TicketTypes / Purchases
 - TicketType ↔ Tickets (instancias creadas al comprar)
-- Purchase ↔ Tickets ↔ User ↔ Event
+- Purchase ↔ Tickets ↔ User ↔ Event ↔ Payment (1:1)
+- Cart ↔ User / Event (constraint único user+event) ↔ CartItems ↔ TicketTypes
 
 Prácticas y Consideraciones:
 
@@ -287,7 +290,48 @@ Base: `/purchases`
 
 Base: `/tickets`
 
-1. `POST /tickets/validate/:ticketCode` – Valida ticket (MANAGE_TICKET_TYPES). Marca uso / verifica duplicados.
+1. `POST /tickets/validate/:ticketCode` – Valida ticket (VALIDATE_TICKET). Marca uso / verifica duplicados. Accesible para STAFF, ORGANIZER y ADMIN.
+
+### 4.10 Carts
+
+Base: `/carts`
+
+Sistema de carrito de compra con expiración automática (1 hora). Un usuario puede tener múltiples carritos (uno por evento).
+
+1. `POST /carts/items` – Añade ítem al carrito (o incrementa si ya existe).
+   - Body: `{ eventId, ticketTypeId, quantity }`
+   - Respuesta 201: Carrito con ítems actualizados.
+   - Validaciones: stock disponible, evento válido, restricción un-carrito-por-evento.
+2. `GET /carts` – Lista carritos activos del usuario autenticado.
+   - Respuesta 200: Array de carritos con ítems y totales calculados.
+3. `PATCH /carts/items/:id` – Actualiza cantidad exacta de un ítem.
+   - Body: `{ quantity }`
+   - Respuesta 200 / 400 (stock insuficiente).
+4. `DELETE /carts/items/:id` – Elimina ítem del carrito. Si el carrito queda vacío, se elimina automáticamente.
+5. `DELETE /carts/:id` – Vacía carrito completo.
+6. `POST /carts/:id/checkout` – Checkout directo sin pago.
+7. `POST /carts/:id/checkout/stripe` – Crea sesión de pago en Stripe.
+   - Respuesta 201: `{ paymentLinkId, checkoutUrl, cartId, provider }`
+
+**Limpieza automática:** Cron job ejecuta cada 10 minutos eliminando carritos expirados.
+
+### 4.11 Payments (Stripe Integration)
+
+Base: `/webhooks`
+
+Integración con Stripe Checkout para procesamiento de pagos.
+
+1. `POST /webhooks/stripe` – Webhook para notificaciones de Stripe.
+   - Header: `stripe-signature` para verificación de firma
+   - Maneja eventos de tipo `checkout.session.completed`.
+   - Flujo:
+     1. Verifica firma del webhook usando `STRIPE_WEBHOOK_SECRET`.
+     2. Extrae información de sesión completada.
+     3. Si pago aprobado: crea Purchase, genera Tickets, elimina Cart.
+     4. Guarda registro de Payment con status, método, amount.
+   - Idempotencia: Verifica si el pago ya fue procesado.
+
+**Configuración requerida:** Variables de entorno `STRIPE_SECRET_KEY`, `STRIPE_PUBLIC_KEY`, `STRIPE_WEBHOOK_SECRET`, `FRONTEND_URL`, `BACKEND_URL`.
 
 ---
 

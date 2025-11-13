@@ -8,4 +8,8 @@ export class TicketMapper {
       excludeExtraneousValues: true,
     });
   }
+
+  static toResponseDtoList(tickets: Ticket[]): ResponseTicketDto[] {
+    return tickets.map((ticket) => this.toResponseDto(ticket));
+  }
 }

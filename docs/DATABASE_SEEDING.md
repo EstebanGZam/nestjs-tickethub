@@ -29,14 +29,15 @@ npm run seed
 🌱 Starting database seeding...
 [SeedService] Clearing existing data...
 [SeedService] Seeding permissions...
-[SeedService] Created 27 permissions
+[SeedService] Created 28 permissions
 [SeedService] Seeding roles...
 [SeedService] Assigning permissions to ADMINISTRATOR role...
 [SeedService] Assigning permissions to ORGANIZER role...
 [SeedService] Assigning permissions to BUYER role...
-[SeedService] Created 3 roles with permissions
+[SeedService] Assigning permissions to STAFF role...
+[SeedService] Created 4 roles with permissions
 [SeedService] Seeding users...
-[SeedService] Created 5 users (1 admin, 2 organizers, 2 buyers)
+[SeedService] Created 6 users (1 admin, 2 organizers, 2 buyers, 1 staff)
 [SeedService] Seeding event categories...
 [SeedService] Created 5 event categories
 [SeedService] Seeding venues...
@@ -49,9 +50,9 @@ npm run seed
 ✅ Seeding completed successfully!
 📊 Summary:
 {
-  "permissions": 27,
-  "roles": 3,
-  "users": 5,
+  "permissions": 28,
+  "roles": 4,
+  "users": 6,
   "categories": 5,
   "venues": 4,
   "events": 4,
@@ -63,26 +64,28 @@ npm run seed
 
 ## What Gets Seeded
 
-### 1. **Permissions (27 total)**
+### 1. **Permissions (28 total)**
 All system permissions for RBAC:
 - Event permissions (VIEW_EVENTS, CREATE_EVENT, UPDATE_EVENT, DELETE_EVENT, etc.)
 - Ticket type permissions (MANAGE_TICKET_TYPES)
+- Ticket validation permissions (VALIDATE_TICKET)
 - Venue permissions (VIEW_VENUES, CREATE_VENUE, UPDATE_VENUE, DELETE_VENUE)
 - Event category permissions (VIEW_EVENT_CATEGORIES, CREATE_EVENT_CATEGORY, etc.)
 - Purchase permissions (PURCHASE_TICKET, VIEW_PURCHASES, VIEW_ALL_PURCHASES, etc.)
 - User management permissions (VIEW_USERS, CREATE_USER, UPDATE_USER, DELETE_USER, ASSIGN_ROLES)
 - Role and permission management (MANAGE_ROLES, MANAGE_PERMISSIONS)
 
-### 2. **Roles (3 total)**
-Three roles with specific permission assignments:
+### 2. **Roles (4 total)**
+Four roles with specific permission assignments:
 
 | Role | Permissions | Description |
 |------|-------------|-------------|
-| **ADMINISTRATOR** | All 27 permissions | Full system access |
-| **ORGANIZER** | 8 permissions | Can create and manage their own events |
+| **ADMINISTRATOR** | All 28 permissions | Full system access |
+| **ORGANIZER** | 9 permissions | Can create and manage their own events |
 | **BUYER** | 5 permissions | Can view events and purchase tickets |
+| **STAFF** | 2 permissions | Can validate tickets at event entrance |
 
-### 3. **Users (5 total)**
+### 3. **Users (6 total)**
 Test users with different roles:
 
 | Email | Role | Name | Password |
@@ -92,6 +95,7 @@ Test users with different roles:
 | `maria.events@tickethub.com` | ORGANIZER | Maria Events | `Password123!` |
 | `buyer@tickethub.com` | BUYER | Juan Perez | `Password123!` |
 | `ana.garcia@tickethub.com` | BUYER | Ana Garcia | `Password123!` |
+| `staff@tickethub.com` | STAFF | Pedro Validator | `Password123!` |
 
 ### 4. **Event Categories (5 total)**
 - Concierto (Concerts and live shows)

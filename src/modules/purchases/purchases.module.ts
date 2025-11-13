@@ -11,5 +11,6 @@ import { Ticket } from '../tickets/entities/ticket.entity';
   imports: [TypeOrmModule.forFeature([Purchase, Event, TicketType, Ticket])],
   controllers: [PurchasesController],
   providers: [PurchasesService],
+  exports: [PurchasesService],
 })
 export class PurchasesModule {}
