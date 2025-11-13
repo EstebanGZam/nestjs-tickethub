@@ -10,7 +10,7 @@ import {
 import { Purchase } from '../../purchases/entities/purchase.entity';
 
 /**
- * Enum for payment status from MercadoPago.
+ * Enum for payment status.
  */
 export enum PaymentStatus {
   PENDING = 'pending',
@@ -22,7 +22,8 @@ export enum PaymentStatus {
 }
 
 /**
- * Entity representing a payment transaction via MercadoPago.
+ * Entity representing a payment transaction.
+ * Supports multiple payment providers (Stripe, Wompi, etc).
  */
 @Entity('payments')
 export class Payment {
@@ -43,22 +44,28 @@ export class Payment {
   purchase: Purchase;
 
   /**
-   * MercadoPago payment ID.
+   * Payment provider identifier (e.g., Stripe session ID, Wompi transaction ID).
    */
-  @Column({ name: 'mp_payment_id', nullable: true })
-  mpPaymentId: string;
+  @Column({ name: 'payment_provider_id', nullable: true })
+  paymentProviderId: string;
 
   /**
-   * MercadoPago preference ID.
+   * Preference/Checkout ID from the payment provider.
    */
-  @Column({ name: 'mp_preference_id', nullable: true })
-  mpPreferenceId: string;
+  @Column({ name: 'preference_id', nullable: true })
+  preferenceId: string;
 
   /**
-   * MercadoPago merchant order ID.
+   * Merchant order ID from the payment provider.
    */
-  @Column({ name: 'mp_merchant_order_id', nullable: true })
-  mpMerchantOrderId: string;
+  @Column({ name: 'merchant_order_id', nullable: true })
+  merchantOrderId: string;
+
+  /**
+   * Payment provider name (stripe, wompi, etc).
+   */
+  @Column({ name: 'payment_provider', nullable: true })
+  paymentProvider: string;
 
   /**
    * Payment amount.
@@ -77,19 +84,19 @@ export class Payment {
   status: PaymentStatus;
 
   /**
-   * Payment method used (e.g., credit_card, debit_card).
+   * Payment method used (e.g., credit_card, debit_card, card).
    */
   @Column({ name: 'payment_method', nullable: true })
   paymentMethod: string;
 
   /**
-   * Payment type (e.g., Visa, Mastercard).
+   * Payment type (e.g., Visa, Mastercard, checkout_session).
    */
   @Column({ name: 'payment_type', nullable: true })
   paymentType: string;
 
   /**
-   * Additional status details from MercadoPago.
+   * Additional status details from the payment provider.
    */
   @Column({ name: 'status_detail', nullable: true, type: 'text' })
   statusDetail: string;

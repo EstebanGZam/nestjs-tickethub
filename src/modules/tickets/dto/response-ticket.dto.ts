@@ -1,5 +1,6 @@
 import { Exclude, Expose } from 'class-transformer';
 import { ApiProperty } from '@nestjs/swagger';
+import { TicketStatus } from '../enums/ticket-status.enum';
 
 @Exclude()
 export class ResponseTicketDto {
@@ -19,7 +20,7 @@ export class ResponseTicketDto {
   @Expose()
   seat: string;
 
-  @ApiProperty()
+  @ApiProperty({ enum: TicketStatus })
   @Expose()
-  isValidated: boolean;
+  status: TicketStatus;
 }

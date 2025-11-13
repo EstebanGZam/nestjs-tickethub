@@ -21,6 +21,7 @@ import { ResponseEventDto } from './dto/response-event.dto';
 import { ResponseTicketTypeDto } from './dto/response-ticket-type.dto';
 import { UpdateEventStatusDto } from './dto/update-event-status.dto';
 import { EventStatisticsDto } from './dto/event-statistics.dto';
+import { PaginatedEventsResponseDto } from './dto/paginated-events-response.dto';
 import { EventMapper } from './mappers/event.mapper';
 import { TicketTypeMapper } from './mappers/ticket-type.mapper';
 import { EventStatus } from './enums/event-status.enum';
@@ -103,7 +104,7 @@ export class EventsService {
   async findAll(
     user: AuthUser | undefined,
     query: QueryEventsDto,
-  ): Promise<ResponseEventDto[]> {
+  ): Promise<PaginatedEventsResponseDto> {
     const { page = 1, limit = 10 } = query;
 
     const qb = this.eventRepository
@@ -121,7 +122,9 @@ export class EventsService {
       const isAdmin = user.permissions.includes(
         PermissionEnum.VIEW_PENDING_EVENTS,
       );
-      const isOrganizer = user.permissions.includes(PermissionEnum.CREATE_EVENT);
+      const isOrganizer = user.permissions.includes(
+        PermissionEnum.CREATE_EVENT,
+      );
 
       if (isOrganizer && !isAdmin) {
         // Organizer sees their own events
@@ -172,15 +175,29 @@ export class EventsService {
       qb.andWhere('event.date <= :dateTo', { dateTo: query.dateTo });
     }
 
-    // Pagination
-    qb.skip((page - 1) * limit).take(limit);
-
     // Ordering
     qb.orderBy('event.date', 'ASC');
 
+    // Get total count before pagination
+    const totalItems = await qb.getCount();
+
+    // Apply pagination
+    qb.skip((page - 1) * limit).take(limit);
+
     const events = await qb.getMany();
 
-    return EventMapper.toResponseDtoList(events);
+    // Calculate pagination metadata
+    const totalPages = Math.ceil(totalItems / limit);
+
+    return {
+      data: EventMapper.toResponseDtoList(events),
+      meta: {
+        currentPage: page,
+        itemsPerPage: limit,
+        totalItems,
+        totalPages,
+      },
+    };
   }
 
   async findOne(id: string, user?: AuthUser): Promise<ResponseEventDto> {

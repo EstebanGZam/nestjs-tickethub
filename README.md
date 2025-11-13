@@ -42,7 +42,7 @@ TicketHub es una plataforma completa para la gestión de eventos y venta de bole
 - **Gestión completa de eventos** con estados (borrador, activo, cancelado, finalizado)
 - **Sistema de boletos** con códigos únicos y validación
 - **Carrito de compra** con expiración automática y gestión por evento
-- **Integración de pagos** con MercadoPago Checkout Pro y webhooks
+- **Integración de pagos** con Stripe Checkout y webhooks
 - **Gestión de compras** con control de inventario
 - **Administración de venues y categorías**
 - **API RESTful** completamente documentada con Swagger
@@ -124,10 +124,10 @@ DB_NAME=tickethub_nest
 JWT_SECRET=un_secreto_muy_seguro
 JWT_EXPIRES_IN=1d
 
-# MercadoPago - Payment Gateway
-MP_ACCESS_TOKEN=TEST-your-access-token
-MP_PUBLIC_KEY=TEST-your-public-key
-MP_CURRENCY_ID=COP
+# Stripe - Payment Gateway
+STRIPE_SECRET_KEY=sk_test_your_secret_key
+STRIPE_PUBLIC_KEY=pk_test_your_public_key
+STRIPE_WEBHOOK_SECRET=whsec_your_webhook_secret
 
 # URLs for payment redirects and webhooks
 FRONTEND_URL=http://localhost:3001
@@ -191,7 +191,7 @@ Esto creará:
 - Categorías y venues de ejemplo
 - Eventos de prueba
 
-**Nota:** Para probar pagos con MercadoPago, consulta la [Guía de Configuración de MercadoPago](./MERCADOPAGO_SETUP.md).
+**Nota:** Para probar pagos con Stripe, consulta la [Guía de Configuración de Stripe](./STRIPE_SETUP_GUIDE.md).
 
 ---
 
@@ -219,7 +219,7 @@ nestjs-nexus/
 │   │   ├── events/                # Gestión de eventos y tipos de boletos
 │   │   ├── tickets/               # Gestión de boletos
 │   │   ├── carts/                 # Carrito de compra
-│   │   ├── payments/              # Integración MercadoPago
+│   │   ├── payments/              # Integración Stripe
 │   │   ├── purchases/             # Gestión de compras
 │   │   ├── venues/                # Gestión de venues
 │   │   ├── event-categories/      # Categorías de eventos
@@ -480,13 +480,13 @@ Para probar endpoints protegidos:
 | DELETE | `/api/carts/items/:id` | Remover ítem del carrito | Autenticado |
 | DELETE | `/api/carts/:id` | Vaciar carrito completo | Autenticado |
 | POST | `/api/carts/:id/checkout` | Checkout directo (sin pago) | Autenticado |
-| POST | `/api/carts/:id/checkout/mercadopago` | Crear preferencia de pago | Autenticado |
+| POST | `/api/carts/:id/checkout/stripe` | Crear sesión de pago Stripe | Autenticado |
 
 #### Payments (Webhooks)
 
 | Método | Endpoint | Descripción | Permisos |
 |--------|----------|-------------|----------|
-| POST | `/api/webhooks/mercadopago` | Webhook de MercadoPago | Público (firmado por MP) |
+| POST | `/api/webhooks/stripe` | Webhook de Stripe | Público (firmado por Stripe) |
 
 #### Purchases
 

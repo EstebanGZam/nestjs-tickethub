@@ -2,31 +2,23 @@ import { ApiProperty } from '@nestjs/swagger';
 import { Exclude, Expose } from 'class-transformer';
 
 /**
- * DTO for payment preference response.
+ * DTO for payment preference response (Wompi Payment Link).
  */
 @Exclude()
 export class ResponsePreferenceDto {
   @ApiProperty({
-    description: 'MercadoPago preference ID',
-    example: 'abc123-def456-ghi789',
+    description: 'Payment link ID from payment provider',
+    example: '12345-abc-def-ghi',
   })
   @Expose()
-  preferenceId: string;
+  paymentLinkId: string;
 
   @ApiProperty({
-    description: 'Checkout URL for production',
-    example: 'https://www.mercadopago.com/mla/checkout/start?pref_id=abc123',
+    description: 'Checkout URL where customer completes payment',
+    example: 'https://checkout.wompi.co/l/12345-abc-def-ghi',
   })
   @Expose()
-  initPoint: string;
-
-  @ApiProperty({
-    description: 'Checkout URL for sandbox/testing',
-    example:
-      'https://sandbox.mercadopago.com/mla/checkout/start?pref_id=abc123',
-  })
-  @Expose()
-  sandboxInitPoint: string;
+  checkoutUrl: string;
 
   @ApiProperty({
     description: 'Cart ID associated with this payment',
@@ -34,4 +26,11 @@ export class ResponsePreferenceDto {
   })
   @Expose()
   cartId: string;
+
+  @ApiProperty({
+    description: 'Payment provider used',
+    example: 'wompi',
+  })
+  @Expose()
+  provider: string;
 }

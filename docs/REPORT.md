@@ -310,28 +310,28 @@ Sistema de carrito de compra con expiración automática (1 hora). Un usuario pu
 4. `DELETE /carts/items/:id` – Elimina ítem del carrito. Si el carrito queda vacío, se elimina automáticamente.
 5. `DELETE /carts/:id` – Vacía carrito completo.
 6. `POST /carts/:id/checkout` – Checkout directo sin pago.
-7. `POST /carts/:id/checkout/mercadopago` – Crea preferencia de pago en MercadoPago.
-   - Respuesta 201: `{ preferenceId, initPoint, sandboxInitPoint, cartId }`
+7. `POST /carts/:id/checkout/stripe` – Crea sesión de pago en Stripe.
+   - Respuesta 201: `{ paymentLinkId, checkoutUrl, cartId, provider }`
 
 **Limpieza automática:** Cron job ejecuta cada 10 minutos eliminando carritos expirados.
 
-### 4.11 Payments (MercadoPago Integration)
+### 4.11 Payments (Stripe Integration)
 
 Base: `/webhooks`
 
-Integración con MercadoPago Checkout Pro para procesamiento de pagos.
+Integración con Stripe Checkout para procesamiento de pagos.
 
-1. `POST /webhooks/mercadopago` – Webhook para notificaciones de MercadoPago.
-   - Query params: `id`, `topic`, `type`
-   - Maneja notificaciones de tipo `payment` y `merchant_order`.
+1. `POST /webhooks/stripe` – Webhook para notificaciones de Stripe.
+   - Header: `stripe-signature` para verificación de firma
+   - Maneja eventos de tipo `checkout.session.completed`.
    - Flujo:
-     1. Extrae paymentId de notificación.
-     2. Consulta detalles del pago en API de MercadoPago.
+     1. Verifica firma del webhook usando `STRIPE_WEBHOOK_SECRET`.
+     2. Extrae información de sesión completada.
      3. Si pago aprobado: crea Purchase, genera Tickets, elimina Cart.
      4. Guarda registro de Payment con status, método, amount.
    - Idempotencia: Verifica si el pago ya fue procesado.
 
-**Configuración requerida:** Variables de entorno `MP_ACCESS_TOKEN`, `MP_PUBLIC_KEY`, `MP_CURRENCY_ID`, `FRONTEND_URL`, `BACKEND_URL`.
+**Configuración requerida:** Variables de entorno `STRIPE_SECRET_KEY`, `STRIPE_PUBLIC_KEY`, `STRIPE_WEBHOOK_SECRET`, `FRONTEND_URL`, `BACKEND_URL`.
 
 ---
 

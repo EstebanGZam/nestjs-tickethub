@@ -5,9 +5,10 @@ import { PaymentStatus } from '../entities/payment.entity';
  */
 export class CreatePaymentDto {
   purchaseId: string;
-  mpPaymentId: string;
-  mpPreferenceId?: string;
-  mpMerchantOrderId?: string;
+  paymentProviderId: string;
+  preferenceId?: string;
+  merchantOrderId?: string;
+  paymentProvider?: string;
   amount: number;
   status: PaymentStatus;
   paymentMethod?: string;

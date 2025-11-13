@@ -139,6 +139,10 @@ export class SeedService {
         name: PermissionEnum.VALIDATE_TICKET,
         description: 'Validate tickets at event entrance',
       },
+      {
+        name: PermissionEnum.UPDATE_TICKET_STATUS,
+        description: 'Update ticket status',
+      },
 
       // Venue permissions
       { name: PermissionEnum.VIEW_VENUES, description: 'View venues' },

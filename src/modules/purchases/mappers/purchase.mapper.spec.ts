@@ -17,6 +17,7 @@ describe('PurchaseMapper', () => {
         { id: 'uuid-ticket-1', ticketCode: 'T1' },
         { id: 'uuid-ticket-2', ticketCode: 'T2' },
       ] as any[],
+      payment: {} as any,
     };
 
     // 2. Act

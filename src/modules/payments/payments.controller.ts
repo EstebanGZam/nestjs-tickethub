@@ -2,185 +2,196 @@ import {
   Controller,
   Post,
   Body,
-  Query,
   Logger,
   HttpCode,
   HttpStatus,
+  Headers,
+  Req,
 } from '@nestjs/common';
+import type { RawBodyRequest } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { Request } from 'express';
+import Stripe from 'stripe';
+import { ConfigService } from '@nestjs/config';
 
 import { PaymentsService } from './payments.service';
 import { PurchasesService } from '../purchases/purchases.service';
 import { CartsService } from '../carts/carts.service';
+import { Cart } from '../carts/entities/cart.entity';
 import { PaymentStatus } from './entities/payment.entity';
 import { PurchaseStatus } from '../purchases/entities/purchase.entity';
-import type {
-  MercadoPagoWebhookBody,
-  MercadoPagoOrderInfo,
-  MercadoPagoPaymentInfo,
-} from './interfaces/mercadopago.interface';
 
 @ApiTags('Webhooks')
 @Controller('webhooks')
 export class PaymentsController {
   private readonly logger = new Logger(PaymentsController.name);
+  private stripe: Stripe;
 
   constructor(
     private readonly paymentsService: PaymentsService,
     private readonly purchasesService: PurchasesService,
     private readonly cartsService: CartsService,
-  ) {}
+    private readonly configService: ConfigService,
+    @InjectRepository(Cart)
+    private readonly cartRepository: Repository<Cart>,
+  ) {
+    const secretKey = this.configService.get<string>('STRIPE_SECRET_KEY');
+    if (!secretKey) {
+      throw new Error('STRIPE_SECRET_KEY is not configured');
+    }
+    this.stripe = new Stripe(secretKey, {
+      apiVersion: '2025-10-29.clover',
+      typescript: true,
+    });
+  }
 
   /**
-   * Webhook endpoint for MercadoPago payment notifications.
-   * MercadoPago sends POST requests to this endpoint when payment status changes.
+   * Webhook endpoint for Stripe payment notifications.
+   * Stripe sends POST requests to this endpoint when checkout session completes.
    */
-  @Post('mercadopago')
+  @Post('stripe')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
-    summary: 'MercadoPago webhook for payment notifications',
+    summary: 'Stripe webhook for payment notifications',
     description:
-      'This endpoint receives payment notifications from MercadoPago and processes them.',
+      'This endpoint receives payment notifications from Stripe and processes them.',
   })
   @ApiResponse({
     status: 200,
     description: 'Notification processed successfully',
   })
-  async handleMercadoPagoWebhook(
-    @Body() body: MercadoPagoWebhookBody,
-    @Query('id') id: string,
-    @Query('topic') topic: string,
-    @Query('type') type: string,
+  async handleStripeWebhook(
+    @Req() req: RawBodyRequest<Request>,
+    @Headers('stripe-signature') signature: string,
   ) {
-    this.logger.log(
-      `Webhook received - Topic: ${topic}, Type: ${type}, ID: ${id}`,
+    this.logger.log('Stripe webhook received');
+
+    const webhookSecret = this.configService.get<string>(
+      'STRIPE_WEBHOOK_SECRET',
     );
-    this.logger.debug(`Webhook body: ${JSON.stringify(body)}`);
 
-    // MercadoPago can send different types of notifications
-    const notificationType = topic || type;
+    if (!webhookSecret) {
+      this.logger.warn(
+        'STRIPE_WEBHOOK_SECRET not configured - skipping signature verification',
+      );
+    }
 
-    // Handle merchant_order notifications (extract payment from order)
-    if (notificationType === 'merchant_order') {
-      this.logger.log(`Processing merchant_order notification: ${id}`);
+    let event: Stripe.Event;
 
-      try {
-        // Fetch merchant order details
-        const orderInfo: MercadoPagoOrderInfo =
-          await this.paymentsService.getMerchantOrderInfo(id);
-
-        this.logger.log(
-          `Merchant order fetched: ${orderInfo.payments?.length || 0} payments found`,
+    try {
+      // Verify webhook signature (if secret is configured)
+      if (webhookSecret && signature && req.rawBody) {
+        event = this.stripe.webhooks.constructEvent(
+          req.rawBody,
+          signature,
+          webhookSecret,
         );
-
-        // Get the first payment from the order
-        if (!orderInfo.payments || orderInfo.payments.length === 0) {
-          this.logger.warn('No payments found in merchant order');
-          return { status: 'no_payments', message: 'No payments in order' };
-        }
-
-        const paymentId = orderInfo.payments[0].id;
-        this.logger.log(
-          `Extracted payment ID from merchant_order: ${paymentId}`,
-        );
-
-        // Now process as payment
-        return this.processPayment(String(paymentId));
-      } catch (error) {
-        const err = error as Error;
-        this.logger.error(`Error processing merchant_order: ${err.message}`);
-        return { status: 'error', message: err.message };
+        this.logger.log(`✓ Webhook signature verified`);
+      } else {
+        // For testing without signature verification
+        event = req.body as Stripe.Event;
+        this.logger.warn('⚠️  Webhook signature not verified');
       }
+
+      this.logger.log(`Event type: ${event.type}`);
+      this.logger.debug(`Event data: ${JSON.stringify(event.data, null, 2)}`);
+
+      // Handle checkout.session.completed event
+      if (event.type === 'checkout.session.completed') {
+        const session = event.data.object;
+        return this.processCheckoutSession(session);
+      }
+
+      // Ignore other event types
+      this.logger.log(`Ignoring event type: ${event.type}`);
+      return {
+        status: 'ignored',
+        reason: 'not a checkout.session.completed event',
+      };
+    } catch (error) {
+      const err = error as Error;
+      this.logger.error(
+        `Webhook signature verification failed: ${err.message}`,
+      );
+      return { status: 'error', message: 'Invalid signature' };
     }
-
-    if (notificationType !== 'payment') {
-      this.logger.log(`Ignoring notification of type: ${notificationType}`);
-      return { status: 'ignored', reason: 'not a payment notification' };
-    }
-
-    // Extract payment ID from query or body
-    const paymentId = id || body?.data?.id;
-
-    if (!paymentId) {
-      this.logger.error('No payment ID found in webhook');
-      return { status: 'error', reason: 'missing payment id' };
-    }
-
-    return this.processPayment(paymentId);
   }
 
   /**
-   * Process payment notification
+   * Process Stripe Checkout Session completion
    */
-  private async processPayment(paymentId: string) {
+  private async processCheckoutSession(session: Stripe.Checkout.Session) {
     try {
-      // Check if we already processed this payment (idempotency)
+      const sessionId = session.id;
+
+      // Check if we already processed this session (idempotency)
       const existingPayment =
-        await this.paymentsService.findByMpPaymentId(paymentId);
+        await this.paymentsService.findByPaymentProviderId(sessionId);
 
       if (existingPayment) {
         this.logger.log(
-          `Payment ${paymentId} already processed. Status: ${existingPayment.status}`,
+          `Session ${sessionId} already processed. Status: ${existingPayment.status}`,
         );
         return { status: 'already_processed' };
       }
 
-      // Fetch payment details from MercadoPago
-      const paymentInfo: MercadoPagoPaymentInfo =
-        await this.paymentsService.getPaymentInfo(paymentId);
-
       this.logger.log(
-        `Payment info fetched: Status=${paymentInfo.status}, Amount=${paymentInfo.transaction_amount}`,
+        `Processing checkout session: ${sessionId} - Status: ${session.payment_status}`,
       );
 
-      // Extract metadata
-      const cartId = paymentInfo.external_reference;
-      const metadata = paymentInfo.metadata || {};
-      const userId = metadata.user_id;
+      // Extract cart ID from session metadata
+      const cartId = session.metadata?.cart_id;
+      const userId = session.metadata?.user_id;
 
       if (!cartId || !userId) {
-        this.logger.error('Missing cart_id or user_id in payment metadata');
+        this.logger.error('Missing cart_id or user_id in session metadata');
         return {
           status: 'error',
           reason: 'missing cart_id or user_id in metadata',
         };
       }
 
-      // Map MercadoPago status to our PaymentStatus
-      const paymentStatus = this.mapMercadoPagoStatus(paymentInfo.status);
-      const purchaseStatus = this.mapToPurchaseStatus(paymentInfo.status);
+      this.logger.log(`Cart ID: ${cartId}, User ID: ${userId}`);
 
-      // Only process approved payments immediately
+      // Map Stripe payment status to our PaymentStatus
+      const paymentStatus = this.mapStripePaymentStatus(session.payment_status);
+      const purchaseStatus = this.mapStripeToPurchaseStatus(
+        session.payment_status,
+      );
+
+      // Only process paid sessions
       if (paymentStatus === PaymentStatus.APPROVED) {
-        // Get cart
+        // Get cart with full relations
         const cart = await this.cartsService.getCartForCheckout(cartId, userId);
 
         // Create purchase
-        const user = cart.user;
         const purchase = await this.purchasesService.createFromCart(
           cart,
-          user,
+          cart.user,
           purchaseStatus,
         );
 
         // Create payment record
         await this.paymentsService.createPaymentRecord({
           purchaseId: purchase.id,
-          mpPaymentId: paymentInfo.id.toString(),
-          mpPreferenceId: metadata.preference_id || undefined,
-          mpMerchantOrderId: paymentInfo.order?.id?.toString() || undefined,
-          amount: Number(paymentInfo.transaction_amount),
+          paymentProviderId: sessionId,
+          preferenceId: sessionId, // Use session ID as preference ID
+          merchantOrderId: session.payment_intent as string | undefined,
+          paymentProvider: 'stripe',
+          amount: (session.amount_total || 0) / 100, // Convert cents to currency
           status: paymentStatus,
-          paymentMethod: paymentInfo.payment_method_id || undefined,
-          paymentType: paymentInfo.payment_type_id || undefined,
-          statusDetail: paymentInfo.status_detail || undefined,
+          paymentMethod: session.payment_method_types?.[0] || undefined,
+          paymentType: 'checkout_session',
+          statusDetail: session.payment_status,
         });
 
         // Delete cart after successful purchase
         await this.cartsService.deleteCartAfterCheckout(cart);
 
         this.logger.log(
-          `Payment approved and purchase created: ${purchase.id}`,
+          `✓ Payment approved and purchase created: ${purchase.id}`,
         );
 
         return {
@@ -189,22 +200,20 @@ export class PaymentsController {
           paymentStatus: paymentStatus,
         };
       } else {
-        // For non-approved payments, we might want to create a pending/failed purchase
         this.logger.log(
-          `Payment ${paymentId} not approved. Status: ${paymentStatus}`,
+          `Session ${sessionId} not paid. Status: ${paymentStatus}`,
         );
-
         return {
           status: 'processed',
           paymentStatus: paymentStatus,
-          message: 'Payment not approved',
+          message: 'Payment not completed',
         };
       }
     } catch (error) {
       const err = error as Error;
       this.logger.error(`Error processing webhook: ${err.message}`, err.stack);
 
-      // Always return 200 to prevent MercadoPago from retrying
+      // Always return 200 to prevent Stripe from retrying
       return {
         status: 'error',
         message: err.message,
@@ -213,34 +222,32 @@ export class PaymentsController {
   }
 
   /**
-   * Maps MercadoPago payment status to our PaymentStatus enum.
+   * Maps Stripe payment status to our PaymentStatus enum.
    */
-  private mapMercadoPagoStatus(mpStatus: string): PaymentStatus {
+  private mapStripePaymentStatus(
+    stripeStatus: 'paid' | 'unpaid' | 'no_payment_required' | null,
+  ): PaymentStatus {
     const statusMap: Record<string, PaymentStatus> = {
-      approved: PaymentStatus.APPROVED,
-      pending: PaymentStatus.PENDING,
-      in_process: PaymentStatus.IN_PROCESS,
-      rejected: PaymentStatus.REJECTED,
-      cancelled: PaymentStatus.CANCELLED,
-      refunded: PaymentStatus.REFUNDED,
+      paid: PaymentStatus.APPROVED,
+      unpaid: PaymentStatus.PENDING,
+      no_payment_required: PaymentStatus.APPROVED,
     };
 
-    return statusMap[mpStatus] || PaymentStatus.PENDING;
+    return statusMap[stripeStatus || 'unpaid'] || PaymentStatus.PENDING;
   }
 
   /**
-   * Maps MercadoPago payment status to our PurchaseStatus enum.
+   * Maps Stripe payment status to our PurchaseStatus enum.
    */
-  private mapToPurchaseStatus(mpStatus: string): PurchaseStatus {
+  private mapStripeToPurchaseStatus(
+    stripeStatus: 'paid' | 'unpaid' | 'no_payment_required' | null,
+  ): PurchaseStatus {
     const statusMap: Record<string, PurchaseStatus> = {
-      approved: PurchaseStatus.COMPLETED,
-      pending: PurchaseStatus.PENDING,
-      in_process: PurchaseStatus.PENDING,
-      rejected: PurchaseStatus.FAILED,
-      cancelled: PurchaseStatus.CANCELLED,
-      refunded: PurchaseStatus.CANCELLED,
+      paid: PurchaseStatus.COMPLETED,
+      unpaid: PurchaseStatus.PENDING,
+      no_payment_required: PurchaseStatus.COMPLETED,
     };
 
-    return statusMap[mpStatus] || PurchaseStatus.PENDING;
+    return statusMap[stripeStatus || 'unpaid'] || PurchaseStatus.PENDING;
   }
 }

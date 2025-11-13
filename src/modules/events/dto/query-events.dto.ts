@@ -1,4 +1,3 @@
-
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import {
@@ -52,7 +51,7 @@ export class QueryEventsDto {
   })
   @IsOptional()
   @IsDate()
-  @Transform(({ value }) => new Date(value))
+  @Transform(({ value }) => new Date(value as string))
   dateFrom?: Date;
 
   @ApiPropertyOptional({
@@ -61,7 +60,7 @@ export class QueryEventsDto {
   })
   @IsOptional()
   @IsDate()
-  @Transform(({ value }) => new Date(value))
+  @Transform(({ value }) => new Date(value as string))
   dateTo?: Date;
 
   @ApiPropertyOptional({
@@ -72,7 +71,7 @@ export class QueryEventsDto {
   @IsOptional()
   @IsInt()
   @Min(1)
-  @Transform(({ value }) => parseInt(value, 10))
+  @Transform(({ value }) => parseInt(value as string, 10))
   page?: number = 1;
 
   @ApiPropertyOptional({
@@ -83,6 +82,6 @@ export class QueryEventsDto {
   @IsOptional()
   @IsInt()
   @Min(1)
-  @Transform(({ value }) => parseInt(value, 10))
+  @Transform(({ value }) => parseInt(value as string, 10))
   limit?: number = 10;
 }

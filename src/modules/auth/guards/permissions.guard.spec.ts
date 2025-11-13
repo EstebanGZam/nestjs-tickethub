@@ -70,7 +70,8 @@ describe('PermissionsGuard', () => {
     const requiredPermissions = [PermissionEnum.DELETE_USER];
     jest
       .spyOn(reflector, 'getAllAndOverride')
-      .mockReturnValue(requiredPermissions);
+      .mockReturnValueOnce(false) // IS_PUBLIC_KEY
+      .mockReturnValueOnce(requiredPermissions); // PERMISSIONS_KEY
     const context = createMockExecutionContext({
       user: { permissions: [PermissionEnum.VIEW_EVENTS] },
     });
@@ -86,7 +87,8 @@ describe('PermissionsGuard', () => {
     const requiredPermissions = [PermissionEnum.CREATE_EVENT];
     jest
       .spyOn(reflector, 'getAllAndOverride')
-      .mockReturnValue(requiredPermissions);
+      .mockReturnValueOnce(false) // IS_PUBLIC_KEY
+      .mockReturnValueOnce(requiredPermissions); // PERMISSIONS_KEY
     const context = createMockExecutionContext({ user: { permissions: [] } });
 
     expect(() => guard.canActivate(context)).toThrow(
@@ -100,7 +102,8 @@ describe('PermissionsGuard', () => {
     const requiredPermissions = [PermissionEnum.CREATE_EVENT];
     jest
       .spyOn(reflector, 'getAllAndOverride')
-      .mockReturnValue(requiredPermissions);
+      .mockReturnValueOnce(false) // IS_PUBLIC_KEY
+      .mockReturnValueOnce(requiredPermissions); // PERMISSIONS_KEY
     const context = createMockExecutionContext({
       user: { permissions: 'not-an-array' },
     });
@@ -116,7 +119,8 @@ describe('PermissionsGuard', () => {
     const requiredPermissions = [PermissionEnum.CREATE_EVENT];
     jest
       .spyOn(reflector, 'getAllAndOverride')
-      .mockReturnValue(requiredPermissions);
+      .mockReturnValueOnce(false) // IS_PUBLIC_KEY
+      .mockReturnValueOnce(requiredPermissions); // PERMISSIONS_KEY
     const context = createMockExecutionContext({}); // Sin 'user'
 
     expect(() => guard.canActivate(context)).toThrow(

@@ -38,6 +38,7 @@ import { RequirePermission } from '../auth/decorators/permissions.decorator';
 import { Public } from '../auth/decorators/public.decorator';
 import { PermissionEnum } from '../auth/enums/permissions.enum';
 import { QueryEventsDto } from './dto/query-events.dto';
+import { PaginatedEventsResponseDto } from './dto/paginated-events-response.dto';
 
 @ApiTags('Events')
 @ApiBearerAuth()
@@ -102,7 +103,7 @@ export class EventsController {
   @ApiResponse({
     status: 200,
     description: 'A paginated list of events.',
-    type: [ResponseEventDto], // Note: This should ideally be a paginated response object
+    type: PaginatedEventsResponseDto,
   })
   @ApiForbiddenResponse({
     description: 'User does not have VIEW_EVENTS permission',
@@ -110,7 +111,7 @@ export class EventsController {
   async findAll(
     @Req() req: { user?: { id: string; permissions: string[] } },
     @Query() query: QueryEventsDto,
-  ): Promise<ResponseEventDto[]> {
+  ): Promise<PaginatedEventsResponseDto> {
     return this.eventsService.findAll(req.user, query);
   }
 

@@ -65,8 +65,9 @@ describe('EventsController', () => {
   });
 
   it('findAll -> should call service.findAll', async () => {
-    await controller.findAll(mockRequest);
-    expect(mockEventsService.findAll).toHaveBeenCalledWith(mockUser);
+    const query = { page: 1, limit: 10 };
+    await controller.findAll(mockRequest, query);
+    expect(mockEventsService.findAll).toHaveBeenCalledWith(mockUser, query);
   });
 
   it('findOne -> should call service.findOne', async () => {

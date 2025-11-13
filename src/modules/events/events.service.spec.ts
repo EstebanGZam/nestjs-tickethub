@@ -7,6 +7,7 @@ import { TicketType } from './entities/ticket-type.entity';
 import { EventCategory } from '../event-categories/entities/event-category.entity';
 import { Venue } from '../venues/entities/venue.entity';
 import { User } from '../users/entities/user.entity';
+import { Ticket } from '../tickets/entities/ticket.entity';
 import {
   NotFoundException,
   BadRequestException,
@@ -109,6 +110,10 @@ describe('EventsService', () => {
           useFactory: createMockRepository,
         },
         { provide: getRepositoryToken(User), useFactory: createMockRepository },
+        {
+          provide: getRepositoryToken(Ticket),
+          useFactory: createMockRepository,
+        },
       ],
     }).compile();
 
@@ -174,33 +179,48 @@ describe('EventsService', () => {
   });
 
   describe('findAll', () => {
+    const mockQuery = { page: 1, limit: 10 };
+
+    const createMockQueryBuilder = (results: any[]) => ({
+      leftJoinAndSelect: jest.fn().mockReturnThis(),
+      where: jest.fn().mockReturnThis(),
+      andWhere: jest.fn().mockReturnThis(),
+      orderBy: jest.fn().mockReturnThis(),
+      skip: jest.fn().mockReturnThis(),
+      take: jest.fn().mockReturnThis(),
+      getCount: jest.fn().mockResolvedValue(results.length),
+      getMany: jest.fn().mockResolvedValue(results),
+      getManyAndCount: jest.fn().mockResolvedValue([results, results.length]),
+    });
+
     it('Admin debería poder ver todos los eventos', async () => {
-      eventRepository.find.mockResolvedValue([mockEvent]);
-      await service.findAll(adminUser);
-      expect(eventRepository.find).toHaveBeenCalledWith({
-        relations: ['category', 'venue', 'ticketTypes', 'organizer'],
-        order: { date: 'ASC' },
-      });
+      const mockQb = createMockQueryBuilder([mockEvent]);
+      eventRepository.createQueryBuilder = jest.fn().mockReturnValue(mockQb);
+
+      const result = await service.findAll(adminUser, mockQuery);
+
+      expect(eventRepository.createQueryBuilder).toHaveBeenCalledWith('event');
+      expect(result.data).toBeDefined();
     });
 
     it('Organizador debería ver solo sus eventos', async () => {
-      eventRepository.find.mockResolvedValue([mockEvent]);
-      await service.findAll(organizerUser);
-      expect(eventRepository.find).toHaveBeenCalledWith({
-        where: { organizerId },
-        relations: ['category', 'venue', 'ticketTypes', 'organizer'],
-        order: { date: 'ASC' },
-      });
+      const mockQb = createMockQueryBuilder([mockEvent]);
+      eventRepository.createQueryBuilder = jest.fn().mockReturnValue(mockQb);
+
+      await service.findAll(organizerUser, mockQuery);
+
+      expect(eventRepository.createQueryBuilder).toHaveBeenCalledWith('event');
+      expect(mockQb.where).toHaveBeenCalled();
     });
 
     it('Comprador debería ver solo eventos activos', async () => {
-      eventRepository.find.mockResolvedValue([]);
-      await service.findAll(buyerUser);
-      expect(eventRepository.find).toHaveBeenCalledWith({
-        where: { status: EventStatus.ACTIVE },
-        relations: ['category', 'venue', 'ticketTypes', 'organizer'],
-        order: { date: 'ASC' },
-      });
+      const mockQb = createMockQueryBuilder([]);
+      eventRepository.createQueryBuilder = jest.fn().mockReturnValue(mockQb);
+
+      await service.findAll(buyerUser, mockQuery);
+
+      expect(eventRepository.createQueryBuilder).toHaveBeenCalledWith('event');
+      expect(mockQb.where).toHaveBeenCalled();
     });
   });
 
@@ -265,15 +285,22 @@ describe('EventsService', () => {
   });
 
   describe('updateStatus', () => {
-    it('debería actualizar el estado de un evento', async () => {
+    it('debería actualizar el estado de un evento de DRAFT a PENDING_APPROVAL', async () => {
       const eventWithTickets = { ...mockEvent, ticketTypes: [{ id: 'tt-1' }] };
-      const statusDto: UpdateEventStatusDto = { status: EventStatus.ACTIVE };
-      eventRepository.findOne.mockResolvedValue(eventWithTickets as any);
+      const statusDto: UpdateEventStatusDto = {
+        status: EventStatus.PENDING_APPROVAL,
+      };
+
+      // Primera llamada: devuelve el evento con status DRAFT
+      eventRepository.findOne.mockResolvedValueOnce(eventWithTickets as any);
+
       eventRepository.save.mockResolvedValue({
         ...eventWithTickets,
         ...statusDto,
       });
-      eventRepository.findOne.mockResolvedValue({
+
+      // Segunda llamada: devuelve el evento con status PENDING_APPROVAL
+      eventRepository.findOne.mockResolvedValueOnce({
         ...eventWithTickets,
         ...statusDto,
       });
@@ -283,7 +310,7 @@ describe('EventsService', () => {
         statusDto,
         organizerUser,
       );
-      expect(result.status).toEqual(EventStatus.ACTIVE);
+      expect(result.status).toEqual(EventStatus.PENDING_APPROVAL);
     });
   });
 

@@ -3,6 +3,7 @@ import { Ticket } from '../entities/ticket.entity';
 import { ResponseTicketDto } from '../dto/response-ticket.dto';
 import { Purchase } from 'src/modules/purchases/entities/purchase.entity';
 import { TicketType } from 'src/modules/events/entities/ticket-type.entity';
+import { TicketStatus } from '../enums/ticket-status.enum';
 
 describe('TicketMapper', () => {
   // Datos de prueba para la entidad Ticket
@@ -11,7 +12,7 @@ describe('TicketMapper', () => {
     ticketCode: 'AWESOMEFEST',
     qrCodeHash: 'a-very-secret-qr-hash-value',
     price: 99.99,
-    isValidated: false,
+    status: TicketStatus.NOT_REDEEMED,
     seat: 'General Admission',
     purchase: new Purchase(), // Mock de la relación
     ticketType: new TicketType(), // Mock de la relación
@@ -30,10 +31,7 @@ describe('TicketMapper', () => {
       );
       expect(resultDto).toHaveProperty('price', mockTicketEntity.price);
       expect(resultDto).toHaveProperty('seat', mockTicketEntity.seat);
-      expect(resultDto).toHaveProperty(
-        'isValidated',
-        mockTicketEntity.isValidated,
-      );
+      expect(resultDto).toHaveProperty('status', mockTicketEntity.status);
     });
 
     it('should exclude properties not exposed in the DTO', () => {
@@ -45,14 +43,14 @@ describe('TicketMapper', () => {
       expect(resultDto).not.toHaveProperty('ticketType');
     });
 
-    it('should correctly map a ticket that has been validated', () => {
-      const validatedTicket: Ticket = {
+    it('should correctly map a ticket that has been redeemed', () => {
+      const redeemedTicket: Ticket = {
         ...mockTicketEntity,
-        isValidated: true,
+        status: TicketStatus.REDEEMED,
       };
-      const resultDto = TicketMapper.toResponseDto(validatedTicket);
+      const resultDto = TicketMapper.toResponseDto(redeemedTicket);
 
-      expect(resultDto.isValidated).toBe(true);
+      expect(resultDto.status).toBe(TicketStatus.REDEEMED);
     });
 
     it('should handle numeric values correctly, including zero and decimals', () => {

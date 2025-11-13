@@ -198,16 +198,16 @@ export class CartsController {
     return purchase;
   }
 
-  @Post(':id/checkout/mercadopago')
+  @Post(':id/checkout/stripe')
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermission(PermissionEnum.PURCHASE_TICKET)
   @ApiOperation({
-    summary: 'Create MercadoPago payment preference for cart checkout',
+    summary: 'Create Stripe checkout session for cart checkout',
   })
   @ApiResponse({
     status: 201,
     description:
-      'Payment preference created successfully. Use the checkout URL to complete payment.',
+      'Stripe checkout session created successfully. Use the checkout URL to complete payment.',
     type: ResponsePreferenceDto,
   })
   @ApiBadRequestResponse({
@@ -215,16 +215,13 @@ export class CartsController {
   })
   @ApiUnauthorizedResponse({ description: 'Unauthorized.' })
   @ApiNotFoundResponse({ description: 'Cart not found.' })
-  async checkoutMercadoPago(
+  async checkoutStripe(
     @Param('id') cartId: string,
     @Req() req: RequestWithUser,
   ): Promise<ResponsePreferenceDto> {
     const userId = req.user.id;
     const cart = await this.cartsService.getCartForCheckout(cartId, userId);
-    const preference = await this.paymentsService.createPreference(
-      cart,
-      userId,
-    );
+    const preference = await this.paymentsService.createPreference(cart);
     return preference;
   }
 }
