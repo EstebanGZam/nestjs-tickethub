@@ -45,6 +45,9 @@ import { SeedModule } from './modules/seed/seed.module';
           database: configService.get<string>('DB_NAME', 'tickets_nest'),
           autoLoadEntities: true,
           synchronize: process.env.NODE_ENV !== 'production',
+          ssl: {
+            rejectUnauthorized: false,
+          },
         };
       },
       inject: [ConfigService],
